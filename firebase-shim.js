@@ -15,7 +15,10 @@ const ready = new Promise((res) => {
   signInAnonymously(auth).catch((e) => { console.error('login anônimo falhou', e); res(null); });
 });
 const err = (e) => ({ code: e && e.code === 'permission-denied' ? 'invalid_argument' : (e && e.code) || 'unavailable', message: (e && e.message) || String(e) });
-const wrapSnap = (s) => ({ id: s.id, exists: s.exists(), data: () => (s.exists() ? s.data() : undefined), metadata: { fromCache: s.metadata.fromCache, hasPendingWrites: s.metadata.hasPendingWrites } });
+// O Firestore não aceita listas dentro de listas (o tabuleiro é uma). Cada documento é guardado como texto JSON.
+const enc = (d) => ({ __j: JSON.stringify(d), at: Date.now() });
+const dec = (v) => (v && typeof v.__j === 'string' ? JSON.parse(v.__j) : v);
+const wrapSnap = (s) => ({ id: s.id, exists: s.exists(), data: () => (s.exists() ? dec(s.data()) : undefined), metadata: { fromCache: s.metadata.fromCache, hasPendingWrites: s.metadata.hasPendingWrites } });
 // caminhos "data/users/<id>" do app viram "users/<id>/decks"
 const mapPath = (p) => p.replace(/^data\/users\/([^/]+)/, 'users/$1/decks');
 function docRef(path) {
@@ -23,8 +26,8 @@ function docRef(path) {
   return {
     id: r.id, path,
     get: async () => { try { return wrapSnap(await getDoc(r)); } catch (e) { throw err(e); } },
-    set: async (d) => { try { await setDoc(r, d); } catch (e) { throw err(e); } },
-    update: async (d) => { try { await updateDoc(r, d); } catch (e) { throw err(e); } },
+    set: async (d) => { try { await setDoc(r, enc(d)); } catch (e) { throw err(e); } },
+    update: async (d) => { try { const s = await getDoc(r); if (!s.exists()) throw { code: 'invalid_argument', message: 'documento não existe' }; await setDoc(r, enc(Object.assign(dec(s.data()), d))); } catch (e) { throw e && e.code === 'invalid_argument' ? e : err(e); } },
     delete: async () => { try { await deleteDoc(r); } catch (e) { throw err(e); } },
     acquire: async ({ holder, ttlMs = 30000 }) => {
       const lr = fdoc(fs, 'leases', r.path.replace(/\//g, '__'));
