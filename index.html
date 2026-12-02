@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Calamitas Online</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Barlow+Semi+Condensed:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+/* VOICE: oficina de montagem séria e legível, sem enfeite: é ferramenta de teste.
+   IDEA: a mesa de triagem de um general, cartas espalhadas à esquerda, o baralho sendo montado numa prancheta à direita.
+   PICTURE: a própria lista de cartas, com faixa de cor da nação, e a prancheta do deck com curva de custo.
+   COLOUR: abissal #0c1a22 / areia #e8eef0 da mesa atual; cor de cada nação como faixa; âmbar #f5b83d para ação.
+   TYPE: Oswald nos nomes, Barlow Semi Condensed no texto. LAYOUT: cartas à esquerda, prancheta fixa à direita; empilha abaixo de 900px. */
+:root{color-scheme:light dark;--bg:light-dark(#e8eef0,#0c1a22);--panel:light-dark(#fff,#13262f);--panel2:light-dark(#f3f6f7,#0f2029);--ink:light-dark(#14232b,#e6eef0);--muted:light-dark(#5b6b72,#8fa3ab);--line:light-dark(#c5d0d4,#24404c);--own:#f5b83d;--bad:#e5484d;--ok:#2fbf71;--pri:#1d6f8f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 'Barlow Semi Condensed',system-ui,sans-serif;overflow-x:clip}
+button,select,input,textarea{font:inherit;color:inherit}
+button{font-weight:600;min-height:38px;padding:6px 12px;border-radius:8px;border:1px solid var(--line);background:var(--panel);cursor:pointer}
+button:hover{border-color:var(--muted)}button:disabled{opacity:.45;cursor:default}
+button.pri{background:var(--pri);color:#fff;border-color:var(--pri)}button.warn{color:var(--bad)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--own);outline-offset:2px}
+input,select,textarea{font-size:16px;min-height:38px;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--panel2)}
+input[type=checkbox]{min-height:0;width:18px;height:18px;vertical-align:-3px;margin:0 6px 0 0}
+textarea{width:100%;min-height:90px;font-family:ui-monospace,monospace;font-size:13px}
+h1,h2,h3{font-family:Oswald,sans-serif;margin:0;line-height:1.1}h2{font-size:24px}h3{font-size:18px}
+.muted{color:var(--muted)}.small{font-size:13px}
+header{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:10px max(2vw,12px);background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
+header h1{font-size:22px}header h1 span{color:var(--muted);font-weight:500}
+nav{display:flex;gap:4px;flex-wrap:wrap}nav a{font:600 15px Oswald;text-decoration:none;color:var(--muted);padding:8px 12px;border-radius:8px}
+nav a.on{color:var(--ink);background:var(--panel2);box-shadow:inset 0 -3px 0 var(--own)}
+#sync{margin-left:auto;font-size:13px;color:var(--muted);display:flex;align-items:center;gap:6px}#sync i{width:9px;height:9px;border-radius:50%;background:var(--muted);display:inline-block}#sync.ok i{background:var(--ok)}#sync.loc i{background:var(--own)}
+main{max-width:1400px;margin:auto;padding:14px max(2vw,12px) 60px}
+.view{display:none}.view.on{display:block}
+/* decks */
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;margin:12px 0 26px}
+.tile{background:var(--panel);border:1px solid var(--line);border-left:7px solid var(--nc,#999);border-radius:10px;padding:10px 12px;display:grid;gap:6px}
+.tile h3{font-size:19px}.tile .row button{min-height:34px;padding:4px 10px;font-size:14px}
+.badge{display:inline-block;font:600 12px 'Barlow Semi Condensed';padding:1px 8px;border-radius:99px;background:var(--panel2);border:1px solid var(--line)}
+.badge.ok{color:var(--ok);border-color:var(--ok)}.badge.bad{color:var(--bad);border-color:var(--bad)}
+.empty{padding:22px;border:2px dashed var(--line);border-radius:12px;color:var(--muted);text-align:center}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px}
+/* builder */
+.build{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:14px;align-items:start}
+.filters{display:grid;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px;position:sticky;top:62px;z-index:5}
+.filters .row>select,.filters .row>input{flex:1 1 140px}#q{flex:3 1 220px}
+.chips{display:flex;gap:4px;flex-wrap:wrap}.chip{min-height:32px;padding:3px 10px;font-size:14px;border-radius:99px}.chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#count{font-size:13px;color:var(--muted)}
+.list{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:8px;margin-top:10px}
+.card{position:relative;background:var(--panel);border:1px solid var(--line);border-left:6px solid var(--nc,#999);border-radius:10px;padding:8px 10px 8px;display:grid;gap:4px;cursor:pointer;user-select:none}
+.card:hover{border-color:var(--muted);border-left-color:var(--nc)}.card.in{box-shadow:inset 0 0 0 2px var(--own)}
+.card .hd{display:flex;gap:6px;align-items:flex-start;justify-content:space-between}
+.card .nm{font:600 16px/1.15 Oswald}.cost{display:flex;gap:3px;flex:none}
+.cst{display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 5px;border-radius:6px;font:700 13px Oswald}
+.cst.d{background:#26323a;color:#fff}.cst.r{background:#f0c43c;color:#222}.cst.z{background:var(--panel2);color:var(--muted);border:1px solid var(--line)}
+.meta{font-size:13px;color:var(--muted)}.meta b{color:var(--ink);font-weight:600}
+.tx{font-size:14px;line-height:1.35}
+.kw{font-weight:600;font-style:italic;text-decoration:underline dotted;text-underline-offset:3px;cursor:help}
+.ft{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.st{font:700 15px Oswald;display:flex;gap:8px}.st .a{color:#e5484d}.st .df{color:#3d8bd6}
+.qty{display:flex;align-items:center;gap:4px}.qty button{min-height:30px;width:32px;padding:0;font-size:18px;line-height:1}.qty b{min-width:20px;text-align:center;font:700 16px Oswald}
+.tbadge{font:600 12px 'Barlow Semi Condensed';padding:1px 7px;border-radius:5px;color:#fff;background:var(--tc,#666)}
+/* deck panel */
+.deck{position:sticky;top:62px;background:var(--panel);border:1px solid var(--line);border-top:6px solid var(--nc,#999);border-radius:12px;padding:12px;display:grid;gap:10px;max-height:calc(100vh - 76px);overflow:auto}
+.deck input[type=text]{width:100%;font:600 18px Oswald}
+.deck label{display:grid;gap:3px;font-size:13px;color:var(--muted)}.deck select{width:100%}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.total{display:flex;align-items:baseline;gap:8px}.total b{font:700 34px/1 Oswald}
+.bars{display:grid;gap:3px}.bar{display:grid;grid-template-columns:96px 1fr 26px;gap:6px;align-items:center;font-size:13px}
+.bar span{height:12px;border-radius:3px;background:var(--panel2);overflow:hidden}.bar span i{display:block;height:100%;background:var(--tc,#888)}
+.curve{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;align-items:end;height:82px;padding-top:14px}
+.curve div{position:relative;background:var(--own);border-radius:3px 3px 0 0;min-height:2px}.curve div::before{content:attr(data-n);position:absolute;top:-16px;left:0;right:0;text-align:center;font-size:12px;color:var(--muted)}
+.curvel{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;font-size:12px;color:var(--muted);text-align:center}
+.probs{margin:0;padding:0;list-style:none;display:grid;gap:3px;font-size:14px}.probs li::before{content:"✕ ";color:var(--bad);font-weight:700}.probs li.ok::before{content:"✓ ";color:var(--ok)}
+.dl h4{font:600 14px Oswald;margin:8px 0 2px;color:var(--muted)}
+.dli{display:grid;grid-template-columns:22px minmax(0,1fr) auto auto;gap:6px;align-items:center;padding:2px 0;border-bottom:1px solid var(--line);font-size:14px}
+.dli b{font:700 15px Oswald;text-align:right}.dli .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:help}.dli.bad .nm{color:var(--bad)}
+.dli button{min-height:26px;width:26px;padding:0}
+.acts{display:flex;gap:6px;flex-wrap:wrap;position:sticky;bottom:-12px;background:var(--panel);padding:8px 0 4px}.acts button{flex:1 1 auto}
+.dirty{color:var(--own);font-size:13px}
+/* tooltip */
+#tip{position:fixed;z-index:50;max-width:340px;background:var(--panel);border:1px solid var(--line);border-left:6px solid var(--nc,#999);border-radius:10px;padding:10px 12px;box-shadow:0 10px 30px #0006;pointer-events:none;display:none;font-size:14px}
+#tip h3{font-size:18px;margin-bottom:2px}#tip .tx{margin:6px 0}#tip dl{margin:6px 0 0;border-top:1px solid var(--line);padding-top:6px}#tip dt{font-weight:700}#tip dd{margin:0 0 5px;color:var(--muted)}
+/* modal */
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);max-width:min(520px,94vw);padding:16px}dialog::backdrop{background:#0008}
+dialog h3{margin-bottom:8px}.natgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px;margin:10px 0}
+.natgrid button{border-left:6px solid var(--nc)}
+#toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 16px;border-radius:8px;font-weight:600;display:none;z-index:60}
+.mobdeck{display:none}
+@media(max-width:900px){.build{grid-template-columns:minmax(0,1fr)}.deck{position:static;max-height:none}.filters{position:static}.mobdeck{display:inline-block}}
+@media(max-width:600px){.list{grid-template-columns:minmax(0,1fr)}header{position:static}#sync{margin-left:0}}
+
+/* ---------- partida ---------- */
+#bt .lob{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}#bt .box{display:grid;gap:10px;align-content:start}
+#bt .fl{display:grid;gap:4px;font-size:14px;color:var(--muted)}#bt .fl input,#bt .fl select{width:100%}
+#bt .gl{display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:1px solid var(--line);padding:4px 0}
+#bt .code{font:700 56px/1 Oswald;letter-spacing:8px;margin:4px 0}
+.bwrap{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:12px;align-items:start}.bmain{display:grid;gap:8px}
+.bside{display:grid;gap:10px;position:sticky;top:62px;max-height:calc(100vh - 74px);overflow:auto}.pane{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:6px}
+.pane button{width:100%;text-align:left}.pane .row button,.pane .tools button{width:auto}
+.ban{font:600 16px Oswald;padding:8px 12px;border-radius:10px;background:var(--panel);border:1px solid var(--line)}.ban.go{background:#1d6f8f;color:#fff;border-color:#1d6f8f}.ban.win{background:var(--ok);color:#fff}
+.strip{display:grid;grid-template-columns:auto 72px 1fr;gap:12px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 12px}.strip.turn{box-shadow:inset 4px 0 0 var(--own)}
+.who{display:flex;flex-direction:column;border-left:6px solid var(--nc,#999);padding-left:8px}.who .nm{font:700 17px Oswald}.who .nat{color:var(--muted);font-size:13px}
+.life{font:700 28px/1 Oswald;width:72px;min-height:54px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2px}.life small{font:400 12px 'Barlow Semi Condensed';color:var(--muted)}
+.strip .meta{display:grid;gap:3px;font-size:14px;color:var(--ink)}.strip .meta label{display:inline-block;width:58px;color:var(--muted)}.strip .meta a{color:inherit}
+.docn{text-decoration:underline dotted;cursor:help}
+.pip{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#f0c43c;color:#222;font:700 12px Oswald;margin-right:3px}.pip.agua{background:#5fc4e8}.pip.off{opacity:.3}
+.act{display:inline-block;width:14px;height:14px;border-radius:3px;background:var(--line);margin-right:3px}.act.on{background:var(--own)}
+.bbase{display:flex;gap:6px;align-items:center;flex-wrap:wrap;min-height:84px;padding:6px 8px;border:2px dashed var(--line);border-radius:12px}.bbase .lbl{font:500 13px Oswald;color:var(--muted);width:100%}
+.bboard{display:grid;grid-template-columns:76px repeat(5,minmax(0,1fr));gap:5px}.rl{font:500 12px Oswald;color:var(--muted);display:flex;align-items:center;line-height:1.1}
+.cell{min-height:92px;border-radius:10px;padding:3px;display:flex}.cell.op{background:light-dark(#21485a,#0f2f3d)}.cell.mine{background:light-dark(#d9c9a3,#4a4130)}
+.hlm{outline:3px solid var(--ok);outline-offset:-3px;cursor:pointer}.bbase.hlm{outline-offset:2px}.hlr:hover{outline:3px solid var(--own);cursor:pointer}
+.bc{position:relative;flex:1;width:100%;min-height:80px;background:var(--panel);border-radius:8px;border:2px solid #9aa;border-top:6px solid var(--nc,#999);padding:4px 5px 22px;font-size:12px;line-height:1.15;cursor:pointer;overflow:hidden;display:flex;flex-direction:column;gap:2px;color:var(--ink)}
+.bbase .bc,.bhand .bc,.pick .bc{flex:none;width:118px;min-height:104px}
+.bc.t-Construção{border-color:#d9a731}.bc.t-Tática{border-color:#c0742a}.bc.t-Reação{border-color:#3a7d44}.bc.t-Armadilha{border-color:#8a3b6b}.bc.t-Recurso{border-color:#a08a1e}.bc.t-Modificação{border-color:#6a5aa8}.bc.t-Doutrina{border-color:#2f7f8a}
+.bc .top{display:flex;justify-content:space-between;gap:3px}.bc .cn{font:500 12.5px/1.1 Oswald}.bc .cc{font:700 11px Oswald;white-space:nowrap;color:var(--muted)}
+.bc .ty{font-size:10.5px;color:var(--muted)}.bkw{font-size:10.5px;font-weight:600;color:#1d6f8f}
+.bst{position:absolute;left:4px;right:4px;bottom:3px;display:flex;justify-content:space-between}.bst b{font:700 14px Oswald;min-width:22px;text-align:center;border-radius:10px;color:#fff;padding:0 4px}.bst .a{background:#d64541}.bst .d{background:#3b6fd6}
+.bc .dm{position:absolute;right:4px;bottom:22px;font:700 12px Oswald;background:#111;color:#ff6b6b;border-radius:8px;padding:0 5px;font-style:normal}
+.bc .zz{position:absolute;right:5px;top:20px;font:700 11px Oswald;color:var(--muted);font-style:normal}.bc .md{position:absolute;left:5px;bottom:22px;font:700 10px Oswald;color:#6a5aa8;font-style:normal}
+.bc .ct{position:absolute;right:5px;top:34px;font:700 11px Oswald;color:var(--ok);font-style:normal}.bc .eg{position:absolute;left:5px;top:34px;font:700 10px Oswald;background:#7a4;color:#fff;border-radius:6px;padding:0 4px;font-style:normal}
+.bc.sel{box-shadow:0 0 0 3px var(--own)}.bc.hla,.life.hla{box-shadow:0 0 0 3px var(--bad);cursor:pointer}.bc.hlo{box-shadow:0 0 0 3px var(--ok)}
+.bc.tap{opacity:.6;transform:rotate(-4deg)}.bc.hid{background:repeating-linear-gradient(45deg,var(--panel) 0 6px,color-mix(in srgb,var(--panel) 85%,#888) 6px 12px)}
+.bc.foe{background:color-mix(in srgb,var(--panel) 84%,#c0392b)}.bc.back{background:#22343c;color:#9fb4bb;align-items:center;justify-content:center;font:500 13px Oswald;border-color:#22343c}
+.bhand{display:flex;gap:6px;overflow-x:auto;padding:6px 2px}.bhand .bc.ok{box-shadow:0 0 0 2px var(--ok)}
+.nh{font-size:18px;border-left:6px solid var(--nc);padding-left:8px}#bDet .line{margin:0}#bDet .txt{margin:0;background:color-mix(in srgb,var(--line) 35%,transparent);padding:6px 8px;border-radius:6px}
+.gl2{margin:0;font-size:13px}.gl2 dt{font-weight:700}.gl2 dd{margin:0 0 4px;color:var(--muted)}
+.tl summary{cursor:pointer;font:600 14px Oswald}.tools{display:grid;grid-template-columns:auto repeat(4,auto);gap:4px 6px;align-items:center;margin:6px 0;font-size:13px}.tools span{grid-column:1}
+.tools button,.tl .row button{min-height:32px;padding:3px 8px;font-size:13px}
+.blog{list-style:none;margin:0;padding:0;max-height:240px;overflow:auto;font-size:13px}.blog li{padding:2px 0;border-bottom:1px solid var(--line)}.blog li.tn{font-weight:700}
+.chk{display:flex;gap:6px;align-items:center}
+#bmodal{position:fixed;inset:0;background:#0008;display:grid;place-items:center;z-index:40;padding:12px}#bmodal[hidden]{display:none}
+#bmodal .box{background:var(--panel);border-radius:14px;padding:16px;max-width:780px;width:100%;max-height:90vh;overflow:auto;border:1px solid var(--line)}
+.pick{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.pk{border-radius:10px}.pk.on{outline:3px solid var(--own)}
+@media(max-width:900px){#bt .lob{grid-template-columns:minmax(0,1fr)}.bwrap{grid-template-columns:minmax(0,1fr)}.bside{position:static;max-height:none}.bboard{grid-template-columns:46px repeat(5,minmax(0,1fr))}
+ .bc{font-size:10.5px;min-height:58px;padding:3px 3px 20px}.bc .cn{font-size:11px}.cell .bkw,.cell .ty,.cell .cc{display:none}.cell{min-height:70px}.strip{grid-template-columns:1fr 64px}.strip .meta{grid-column:1/-1}}
+@media(prefers-reduced-motion:no-preference){.card{transition:box-shadow .15s,border-color .15s}}
+</style></head><body>
+<header>
+ <h1>Calamitas <span>Online · 0.5</span></h1>
+ <nav><a href="#decks" data-v="decks">Meus decks</a><a href="#montar" data-v="montar">Montar deck</a><a href="#partida" data-v="partida">Partida</a></nav>
+ <div id="sync"><i></i><span>Conectando…</span></div>
+</header>
+<main>
+ <section class="view" id="v-decks">
+  <div class="row" style="justify-content:space-between"><h2>Meus decks</h2><div class="row"><button class="pri" id="bNew">Novo deck</button><button id="bImp">Importar código</button></div></div>
+  <div id="myDecks" class="tiles"></div>
+  <h2>Decks padrão</h2>
+  <p class="muted small">Um deck pronto por nação, montado pela identidade dela, com líder e território sugeridos. Copie um para os seus decks e edite à vontade.</p>
+  <div id="starters" class="tiles"></div>
+ </section>
+
+ <section class="view" id="v-montar">
+  <div class="build">
+   <div>
+    <div class="filters">
+     <div class="row"><input id="q" type="search" placeholder="Buscar nome, texto, clã ou categoria" aria-label="Buscar">
+      <select id="fCost" aria-label="Custo"><option value="">Qualquer custo</option><option value="0">Sem custo</option><option value="1">Total 1</option><option value="2">Total 2</option><option value="3">Total 3</option><option value="4">Total 4</option><option value="5">Total 5+</option><option value="D">Usa D</option><option value="R">Só R</option></select>
+      <select id="fKw" aria-label="Palavra-chave"><option value="">Qualquer palavra-chave</option></select>
+      <select id="fSort" aria-label="Ordenar"><option value="cost">Ordenar: custo</option><option value="name">Ordenar: nome</option><option value="type">Ordenar: tipo</option><option value="atk">Ordenar: ataque</option><option value="def">Ordenar: defesa</option></select></div>
+     <div class="chips" id="fType"></div>
+     <div class="row" style="justify-content:space-between"><label class="small"><input type="checkbox" id="fIn"> só cartas do deck</label><span id="count"></span><a class="mobdeck small" href="#deckp">ver deck ↓</a></div>
+    </div>
+    <div id="list" class="list"></div>
+   </div>
+   <aside class="deck" id="deckp"></aside>
+  </div>
+ </section>
+
+ <section class="view" id="v-partida"><div id="bt"></div></section>
+</main>
+<div id="tip"></div><div id="toast"></div>
+<dialog id="dNat"><h3>Novo deck: escolha a nação</h3><div class="natgrid" id="natgrid"></div><button id="dNatX">Cancelar</button></dialog>
+<dialog id="dImp"><h3>Importar deck</h3><p class="small muted">Cole o código copiado de outro jogador (botão “Copiar código”).</p><textarea id="impTxt"></textarea><div class="row" style="margin-top:8px"><button class="pri" id="impOk">Importar</button><button id="impX">Cancelar</button></div><p id="impErr" class="small" style="color:var(--bad)"></p></dialog>
+<dialog id="dCode"><h3>Código do deck</h3><p class="small muted">Copie e mande para o seu irmão; ele importa em “Importar código”.</p><textarea id="codeTxt" readonly></textarea><div class="row" style="margin-top:8px"><button class="pri" id="codeCopy">Copiar</button><button id="codeX">Fechar</button></div></dialog>
+<dialog id="dAsk"><h3 id="askT"></h3><p id="askP"></p><div class="row"><button class="pri" id="askOk">Confirmar</button><button id="askX">Cancelar</button></div></dialog>
+<script>window.__dbReady=new Promise(r=>{addEventListener('calamitas-db-ready',()=>r(true),{once:true});setTimeout(()=>r(false),12000)});window.claude={use:async n=>{const ok=await window.__dbReady;return ok&&window.claude.__real?window.claude.use(n):null}};</script>
+<script type="module" src="firebase-shim.js"></script>
+<script src="rules.js"></script>
+<script src="app.js"></script>
+<script src="engine.js"></script>
+<script src="battle.js"></script>
+</body></html>

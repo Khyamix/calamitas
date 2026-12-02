@@ -1,0 +1,324 @@
+/* Calamitas Online — partida entre dois jogadores.
+   Estado completo da partida no banco do site (games/<código>); a sala em tempo real só avisa que houve jogada.
+   Quem joga aplica a ação no motor local e grava o novo estado com seq+1. */
+var CARDS={}, DECKS={};
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const R=window.CalRules;
+const NATCOL=R.NATCOL;
+const B={inited:false,db:null,room:null,rh:null,uid:null,code:null,doc:null,seq:0,me:-1,sel:null,hover:null,unsub:null,wq:null,writing:false,timer:null,baseNames:new Set(),view:'lobby',hide:false};
+const LSN='calamitas.name.v1', LSG='calamitas.games.v1';
+const lsGet=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}}, lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const toast=m=>window.CalShared?CalShared.toast(m):0;
+const D=()=>CalShared.D();
+const CODECH='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+/* ---------- cartas no formato do motor ---------- */
+function loadCards(){if(Object.keys(CARDS).length)return;for(const c of D().cards){CARDS[c.n]={n:c.n,cost:c.c,t:c.t,cl:c.cl||'',cat:c.cat||'',a:c.a,d:c.d,h:c.h||'',nat:c.nat};B.baseNames.add(c.n)}}
+
+/* ---------- estado: gravar e ler ---------- */
+function units0(){const o=[];for(const P of G.p)o.push(...P.hand,...P.base,...P.docs);for(const row of G.board)for(const x of row)if(x)o.push(x);return o}
+function pack(){
+ const tok={};for(const n in CARDS)if(!B.baseNames.has(n))tok[n]=CARDS[n];
+ const g=JSON.parse(JSON.stringify(G,(k,v)=>{if(k==='c'||k==='onLog'||k.startsWith('__'))return undefined;if(k==='kw'&&v&&typeof v==='object'){const o={};for(const x in v)if(v[x])o[x]=v[x];return o}return v}));
+ g.log=g.log.slice(-150);g._tok=tok;g._uid=UID;return g}
+function unpack(g){
+ g=structuredClone(g);for(const n in (g._tok||{}))if(!CARDS[n])CARDS[n]=g._tok[n];G=g;let mx=g._uid||1;
+ for(const u of units0()){u.c=CARDS[u.name]||{n:u.name,cost:'-',t:'Unidade',h:'',nat:'',a:0,d:0};u.kw=Object.assign(kwOf(u.c),u.kw||{});u.mods=u.mods||[];u.buffs=u.buffs||[];u.tKw=u.tKw||{};if(u.uid>=mx)mx=u.uid+1}
+ UID=mx;G.onLog=null}
+async function commit(){
+ B.seq++;const body={...B.doc,seq:B.seq,by:B.uid,g:pack(),status:G.over?'over':'playing',updated:Date.now()};B.doc=body;
+ B.wq=body;flush();try{B.rh&&B.rh.emit('tick',{seq:B.seq})}catch(e){}
+ render()}
+async function flush(){if(B.writing||!B.wq)return;B.writing=true;const body=B.wq;B.wq=null;
+ try{await B.db.doc('games/'+B.code).set(body)}catch(e){diag('gravar jogada falhou',e);toast(e&&e.code==='invalid_argument'?'O servidor recusou a jogada (regras do banco).':'Falha ao gravar a jogada; tentando de novo.');if(!B.wq)B.wq=body;setTimeout(()=>{B.writing=false;flush()},1500);return}
+ B.writing=false;if(B.wq)flush()}
+function receive(doc){if(!doc)return;
+ if(doc.seq<B.seq)return;
+ if(doc.seq===B.seq&&doc.by===B.uid)return;
+ if(doc.seq===B.seq&&B.doc&&B.doc.by===B.uid&&doc.by!==B.uid&&doc.g){ // jogadas ao mesmo tempo: vence a do maior id
+  if(String(doc.by)<String(B.uid)){setTimeout(()=>{if(G)commit()},60);return} toast('Sua última jogada coincidiu com a do adversário e foi desfeita. Repita, se ainda valer.')}
+ B.doc=doc;B.seq=doc.seq||0;B.me=doc.seats?doc.seats.findIndex(s=>s&&s.id===B.uid):-1;
+ if(doc.g)unpack(doc.g);else G=null;
+ if(B.sel&&!findU(B.sel.uid))B.sel=null;
+ render()}
+async function fetchDoc(){try{const s=await B.db.doc('games/'+B.code).get();if(s.exists)receive(s.data())}catch(e){}}
+
+/* ---------- lobby ---------- */
+const DIAG=[];
+function diag(step,e){const t=new Date().toLocaleTimeString('pt-BR');let m=step;if(e!==undefined){m+=': '+(e&&typeof e==='object'?((e.code||'')+' '+(e.message||'')).trim()||JSON.stringify(e):String(e))}DIAG.push(t+' '+m);if(DIAG.length>80)DIAG.shift();const el=$('#bDiag');if(el)el.value=DIAG.join('\n')}
+function errMsg(e){const c=e&&e.code;if(c==='invalid_argument')return 'o servidor recusou a gravação (regras do banco)';if(c==='quota_exceeded')return 'o banco da página está cheio';if(c==='resource_exhausted')return 'muitas chamadas seguidas; espere alguns segundos';if(c==='revoked')return 'o acesso a esta página mudou; recarregue';return (c||'erro')+(e&&e.message?': '+e.message:'')}
+async function init(){if(B.inited)return;B.inited=true;loadCards();
+ renderLobby('Conectando…');
+ diag('página aberta; navegador '+navigator.userAgent.slice(0,80));
+ let db=null,user=null,room=null;
+ try{db=await claude.use('db')}catch(e){diag('db: erro ao carregar',e)}
+ try{user=await claude.use('user')}catch(e){diag('user: erro ao carregar',e)}
+ try{room=await claude.use('room')}catch(e){diag('room: erro ao carregar',e)}
+ diag(`capacidades: db=${db?'ok':'NULO'} user=${user?'ok':'NULO'} room=${room?'ok':'NULO'}`);
+ B.db=db;B.room=room;B.uid=null;
+ if(user){try{B.uid=await user.id()}catch(e){diag('user.id falhou',e)}
+  try{diag(`identidade: id=${B.uid?String(B.uid).slice(0,8)+'…':'NULO'} dono=${await user.isOwner()} editor=${await user.canEdit()} pode_gravar=${await user.can('data.write')}`)}catch(e){diag('permissões: erro ao consultar',e)}}
+ if(!db||!B.uid){renderLobby('Não consegui conectar ao servidor. Confira a internet e recarregue a página.');return}
+ renderLobby();
+ const last=lsGet(LSG,[])[0];if(last&&location.hash==='#partida'&&!B.code)openGame(last.code,true)}
+function myDecks(){const ds=CalShared.decks();return Object.entries(ds).map(([id,d])=>({id,d,ok:!R.validate(D(),d).length}))}
+function deckOpts(){const L=myDecks();if(!L.length)return'<option value="">Nenhum deck salvo</option>';return L.map(x=>`<option value="${esc(x.id)}" ${x.ok?'':'disabled'}>${esc(x.d.name)} · ${esc(x.d.nat)} · ${R.total(x.d)}${x.ok?'':' (inválido)'}</option>`).join('')}
+function renderLobby(msg){B.view='lobby';const games=lsGet(LSG,[]);
+ $('#bt').innerHTML=`<div class="lob">
+ <div class="box"><h2>Partida online</h2>${msg?`<p class="muted">${esc(msg)}</p>`:''}
+ <label class="fl">Seu nome na mesa<input id="bName" maxlength="20" value="${esc(lsGet(LSN,''))}" placeholder="Ex.: Vitor"></label>
+ <label class="fl">Seu deck<select id="bDeck">${deckOpts()}</select></label>
+ <div class="row"><button class="pri" id="bCreate">Criar partida</button></div>
+ <hr><label class="fl">Código da partida do seu adversário<input id="bCode" maxlength="6" placeholder="Ex.: K7QX" style="text-transform:uppercase"></label>
+ <div class="row"><button id="bJoin">Entrar na partida</button></div>
+ <p class="small muted">Só decks válidos podem ser usados. Líderes e Territórios ainda não entram na partida online: todos começam com 30 de vida.</p></div>
+ <div class="box"><h3>Suas partidas</h3>${games.length?games.map(g=>`<div class="gl"><span><b>${esc(g.code)}</b> · ${esc(g.label||'')}</span><button data-open="${esc(g.code)}">Abrir</button></div>`).join(''):'<p class="muted">Nenhuma ainda.</p>'}
+ <details style="margin-top:6px"><summary><b>Diagnóstico</b> (se algo falhar, copie e mande)</summary><textarea id="bDiag" readonly style="width:100%;height:160px;margin-top:6px"></textarea><button id="bDiagCopy">Copiar diagnóstico</button></details>
+ <h3 style="margin-top:14px">Como jogar online</h3><ol class="small"><li>Os dois abrem esta página e salvam um deck em “Montar deck”.</li><li>Um clica em <b>Criar partida</b> e manda o código de 4 letras para o outro.</li><li>O outro digita o código, escolhe o deck e clica em <b>Entrar</b>.</li><li>Turnos, energia, ações, movimento, combate e invasão são automáticos. Reações, Armadilhas e textos ainda não programados têm botões de efeito manual: o jogo paga o custo, registra o texto no histórico, e vocês aplicam o efeito com as ferramentas da carta.</li></ol></div></div>`;
+ $('#bCreate').onclick=createGame;$('#bJoin').onclick=joinGame;
+ $('#bDiag').value=DIAG.join('\n');$('#bDiagCopy').onclick=async()=>{const txt=DIAG.join('\n');try{await navigator.clipboard.writeText(txt);toast('Diagnóstico copiado')}catch(e){$('#bDiag').select();toast('Selecione o texto e copie (Ctrl+C)')}};
+ $('#bt').querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>openGame(b.dataset.open));}
+function pickDeck(){const id=$('#bDeck').value;const d=CalShared.decks()[id];if(!d){toast('Escolha um deck salvo e válido.');return null}
+ const name=($('#bName').value||'').trim().slice(0,20)||'Jogador';lsSet(LSN,name);return {name,deck:{name:d.name,nat:d.nat,cards:d.cards}}}
+function remember(code,label){const L=lsGet(LSG,[]).filter(g=>g.code!==code);L.unshift({code,label});lsSet(LSG,L.slice(0,8))}
+async function createGame(){if(!B.db)return;const s=pickDeck();if(!s)return;
+ let code='';for(let i=0;i<4;i++)code+=CODECH[Math.floor(Math.random()*CODECH.length)];
+ const doc={v:1,status:'waiting',seq:1,by:B.uid,created:Date.now(),seats:[{id:B.uid,name:s.name,deck:s.deck},null],g:null};
+ try{await B.db.doc('games/'+code).set(doc);diag('partida criada '+code)}catch(e){diag('criar partida falhou',e);toast('Não consegui criar a partida: '+errMsg(e));return}
+ remember(code,`${s.deck.nat} · criada por você`);openGame(code)}
+async function joinGame(){if(!B.db)return;const code=($('#bCode').value||'').trim().toUpperCase();if(!/^[A-Z0-9]{4,6}$/.test(code)){toast('Digite o código de 4 letras.');return}
+ const s=pickDeck();if(!s)return;const ref=B.db.doc('games/'+code);
+ diag('entrar na partida '+code);
+ let l;try{l=await ref.acquire({holder:B.uid,ttlMs:8000});diag('reserva (acquire): '+JSON.stringify(l))}catch(e){diag('reserva (acquire) falhou',e);l={acquired:true,skipped:true}}
+ if(!l.acquired){toast('Alguém está entrando nessa partida agora. Tente de novo em alguns segundos.');return}
+ let snap;try{snap=await ref.get()}catch(e){diag('leitura da partida falhou',e);toast('Não consegui ler a partida: '+errMsg(e));return}
+ diag('partida existe: '+snap.exists);if(!snap.exists){toast('Partida não encontrada. Confira o código.');return}
+ const doc=structuredClone(snap.data());
+ if(doc.seats[0]&&doc.seats[0].id===B.uid){remember(code,'sua partida');return openGame(code)}
+ if(doc.seats[1]&&doc.seats[1].id!==B.uid){toast('Essa partida já tem dois jogadores. Abrindo como espectador.');return openGame(code)}
+ doc.seats[1]={id:B.uid,name:s.name,deck:s.deck};
+ const specs=doc.seats.map(x=>({nat:x.deck.nat,name:x.name,cards:x.deck.cards}));
+ newGame(specs,Math.random()<.5?0:1);G.phase='mull';G.mull=[false,false];log(`Partida criada: ${specs[0].name} (${specs[0].nat}) contra ${specs[1].name} (${specs[1].nat}). ${G.p[G.first].name} começa.`);
+ doc.status='playing';doc.seq=(doc.seq||1)+1;doc.by=B.uid;doc.g=pack();
+ try{await ref.set(doc);diag('entrou na partida '+code)}catch(e){diag('gravar entrada falhou',e);toast('Não consegui entrar: '+errMsg(e));return}
+ remember(code,`${s.deck.nat} contra ${doc.seats[0].deck.nat}`);openGame(code)}
+async function openGame(code,quiet){
+ if(B.unsub){B.unsub();B.unsub=null}if(B.rh){try{B.rh.leave()}catch(e){}B.rh=null}clearInterval(B.timer);
+ B.code=code;B.seq=-1;B.doc=null;G=null;B.sel=null;B.view='game';
+ $('#bt').innerHTML='<div class="box">Carregando partida…</div>';
+ const ref=B.db.doc('games/'+code);let got=false;
+ const t=setTimeout(()=>{if(!got){if(quiet)renderLobby();else $('#bt').innerHTML='<div class="box">Não consegui carregar a partida. Confira a conexão ou o código. <button id="bBack">Voltar</button></div>';const b=$('#bBack');if(b)b.onclick=()=>renderLobby()}},10000);
+ B.unsub=ref.onSnapshot(s=>{diag('estado recebido seq='+(s.exists?s.data().seq:'-')+(s.metadata.fromCache?' (cache)':''));if(!s.exists){got=true;clearTimeout(t);if(quiet)return renderLobby();$('#bt').innerHTML='<div class="box">Partida não encontrada. <button id="bBack">Voltar</button></div>';$('#bBack').onclick=()=>renderLobby();return}
+  if(!s.metadata.fromCache){got=true;clearTimeout(t)}receive(s.data())},e=>{clearTimeout(t);diag('escuta da partida falhou',e)});
+ if(B.room){try{B.rh=B.room.join('cal-'+code);B.rh.on('tick',m=>{if(m&&m.seq>B.seq)fetchDoc()});B.rh.on('hello',m=>{if(!m)return;if(m.seq>B.seq)fetchDoc();else if(m.seq<B.seq)B.rh.emit('tick',{seq:B.seq})});diag('sala em tempo real: conectado')}catch(e){B.rh=null;diag('sala em tempo real falhou',e)}}else diag('sala em tempo real indisponível (só o banco será usado)')
+ B.timer=setInterval(()=>{try{B.rh&&B.rh.emit('hello',{seq:B.seq})}catch(e){}},5000)}
+
+/* ---------- consultas de interface ---------- */
+const ME=()=>B.me, OPP=()=>1-B.me;
+function findU(uid){if(!G)return null;return units0().find(u=>u.uid===uid)||null}
+function myTurn(){return G&&G.phase==='play'&&!G.over&&G.turn===ME()&&!G.pending}
+const hiddenFor=u=>u.hidden&&u.owner!==ME();
+function costTxt(u){const k=u.cost;const a=[];if(k.D)a.push(k.D+'D');if(k.R)a.push(k.R+'R');return a.join(' ')||'–'}
+function highlights(){const h={cells:new Set(),uids:new Set(),player:false,base:false,rows:false};const s=B.sel;if(!s||!G||G.over)return h;const me=ME();
+ const u=findU(s.uid);if(!u)return h;
+ if(s.mode==='trap'){for(const c of trapCells(me))h.cells.add(c.r+','+c.c);h.base=true;return h}
+ if(!myTurn())return h;
+ if(s.type==='hand'){const k=needsTarget(u);if(!canPlay(me,u)||isTrapCard(u.c))return h;
+  if(k==='place'){if(canAffordFull(me,u))for(const c of placementCells(me,u))h.cells.add(c.r+','+c.c);h.base=true}
+  else if(k==='row')h.rows=true;else for(const t of validTargets(me,u))h.uids.add(t.uid)}
+ if(s.type==='unit'&&u.owner===me){for(const m of moveTargets(u)){if(m.base)h.base=true;else h.cells.add(m.r+','+m.c)}
+  for(const t of attackTargets(u)){if(t.player!==undefined)h.player=true;else h.uids.add(t.uid)}}
+ if(s.type==='ability')for(const t of abilityTargets(u,s.ab))h.uids.add(t.uid);
+ return h}
+
+/* ---------- desenho ---------- */
+const KWS=[['voar','Voar'],['alcance','Alcance'],['longo','Longo Alcance'],['antecip','Antecipação'],['inic','Iniciativa'],['escudo','Escudo'],['veneno','Veneno'],['atropelar','Atropelar'],['sangue','Sangue na Água'],['aquatico','Aquático'],['rasante','Rasante'],['tocaia','Tocaia'],['segundo','Segundo Fôlego'],['contra','Contra-Ataque'],['defensor','Defensor'],['cerco','Cerco'],['ecdise','Ecdise'],['barreira','Barreira'],['antiaereo','Antiaéreo'],['provocar','Provocar'],['camuflagem','Camuflagem'],['multi','Multi-Ataque'],['critico','Golpe Crítico'],['frenetico','Frenético'],['furia','Fúria'],['sabotador','Sabotador'],['sniper','Sniper'],['regen','Regenerar'],['tinta','Tinta'],['guarda','Guarda']];
+function cardHTML(u,h,o={}){
+ if(hiddenFor(u)||o.back)return`<div class="bc back ${h&&h.uids.has(u.uid)?'hla':''}" data-uid="${u.uid}"><span>${u.trap?'Carta virada':'Oculta'}</span></div>`;
+ const c=u.c,isU=c.t==='Unidade'||c.t==='Construção',me=ME();
+ const kw=KWS.filter(([k])=>u.kw[k]||u.tKw[k]).map(([k,l])=>l+(typeof u.kw[k]==='number'&&u.kw[k]?' '+u.kw[k]:'')).join(' · ');
+ const cls=['bc','t-'+c.t.replace(/\s/g,'')];if(B.sel&&B.sel.uid===u.uid)cls.push('sel');
+ if(h&&h.uids.has(u.uid))cls.push(u.owner===me&&B.sel&&B.sel.type!=='unit'?'hlo':'hla');
+ if(u.tapped)cls.push('tap');if(u.hidden)cls.push('hid');if(u.owner!==me&&u.loc!=='hand')cls.push('foe');
+ if(o.hand&&myTurn()&&(canPlay(me,u)||canSetTrap(me,u)||(u.c.t==='Recurso'&&!G.p[me].energyPlayed)))cls.push('ok');
+ if(o.hand&&!myTurn()&&G.phase==='play'&&u.c.t==='Reação'&&canPlayManual(me,u))cls.push('ok');
+ const sick=isUnit(u)&&u.fresh&&!u.kw.antecip&&alive(u);
+ const st=isU&&!u.trap?`<div class="bst"><b class="a">${atk(u)}</b><b class="d">${alive(u)?remaining(u):dfn(u)}</b></div>`:'';
+ return`<div class="${cls.join(' ')}" data-uid="${u.uid}" style="--nc:${NATCOL[c.nat]||'#999'}"><div class="top"><span class="cn">${esc(c.n)}</span><span class="cc">${costTxt(u)}</span></div>
+ <div class="ty">${esc(c.t)}${c.cl?' · '+esc(c.cl):''}${u.trap?' · virada':''}</div><div class="bkw">${esc(kw)}</div>${st}
+ ${u.dmg?`<i class="dm">${u.dmg}</i>`:''}${sick?'<i class="zz" title="Entrou neste turno">z</i>':''}${u.cnt?`<i class="ct">+${u.cnt}</i>`:''}${u.mods.length?`<i class="md">+${u.mods.length} mod</i>`:''}${u.eggs?`<i class="eg">ovos ${u.eggs}</i>`:''}</div>`}
+function stripHTML(pi,h){const P=G.p[pi],me=pi===ME();const name=B.doc.seats[pi]?B.doc.seats[pi].name:P.name;
+ const en=P.energy.map(e=>`<span class="pip ${e.tapped?'off':''} ${e.agua?'agua':''}" title="${esc(e.name)}${e.gen>1?' (gera '+e.gen+')':''}">${e.gen}</span>`).join('')||'<span class="muted">sem energia</span>';
+ const acts=Array.from({length:5},(_,i)=>`<span class="act ${i<P.actions?'on':''}"></span>`).join('');
+ return`<div class="strip ${G.turn===pi&&G.phase==='play'?'turn':''}"><div class="who" style="--nc:${NATCOL[P.nat]}"><span class="nm">${esc(name)}${me?' (você)':''}</span><span class="nat">${esc(P.nat)}${G.turn===pi&&G.phase==='play'?' · <b>na vez</b>':''}</span></div>
+ <button class="life ${h.player&&!me?'hla':''}" data-player="${pi}">${P.life}<small>vida</small></button>
+ <div class="meta"><div><label>Energia</label>${en}${P.pool?` <span class="pool">+${P.pool}</span>`:''}</div><div><label>Ações</label>${acts}</div>
+ <div class="muted">Deck ${P.deck.length} · Mão ${P.hand.length} · <a href="#" data-grave="${pi}">Cemitério ${P.grave.length}</a>${P.docs.length?' · Doutrinas: '+P.docs.map(d=>`<span class="docn" data-uid="${d.uid}">${esc(d.name)}</span>`).join(', '):''}</div></div></div>`}
+function render(){if(B.view!=='game')return;const root=$('#bt');
+ if(!B.doc){root.innerHTML='<div class="box">Carregando…</div>';return}
+ if(!G){const s0=B.doc.seats[0];root.innerHTML=`<div class="box"><h2>Partida ${esc(B.code)}</h2><p>Aguardando o adversário entrar.</p><p class="code">${esc(B.code)}</p><p>Mande este código para ele. Ele abre esta página, vai em <b>Partida</b>, escolhe o deck e digita o código.</p><p class="muted small">Criada por ${esc(s0?s0.name:'')} com ${esc(s0?s0.deck.nat:'')}.</p><div class="row"><button id="bCopy">Copiar código</button><button id="bBack">Voltar</button></div></div>`;
+  $('#bCopy').onclick=async()=>{try{await navigator.clipboard.writeText(B.code);toast('Código copiado')}catch(e){toast('Código: '+B.code)}};$('#bBack').onclick=leave;return}
+ const spect=ME()<0;const me=spect?0:ME(),op=1-me;const h=spect?{cells:new Set(),uids:new Set()}:highlights();
+ const rows=me===0?[0,1,2,3]:[3,2,1,0];const lab=['Retaguarda dele','Vanguarda dele','Sua vanguarda','Sua retaguarda'];
+ let b='';rows.forEach((r,i)=>{b+=`<div class="rl">${spect?['Retaguarda','Vanguarda','Vanguarda','Retaguarda'][i]:lab[i]}</div>`;for(let c=0;c<COLS;c++){const x=G.board[r][c];const k=r+','+c;b+=`<div class="cell ${i<2?'op':'mine'} ${h.cells.has(k)?'hlm':''} ${h.rows?'hlr':''}" data-cell="${k}">${x?cardHTML(x,h):''}</div>`}});
+ const base=pi=>{const P=G.p[pi];const can=pi===me&&h.base;return`<div class="bbase ${can?'hlm':''}" data-base="${pi}"><span class="lbl">Base ${pi===me&&!spect?'(sua)':'dele'}</span>${P.base.map(u=>cardHTML(u,h)).join('')||'<span class="muted">vazia</span>'}</div>`};
+ root.innerHTML=`<div class="bwrap"><div class="bmain">${banner()}${stripHTML(op,h)}${base(op)}<div class="bboard">${b}</div>${base(me)}${stripHTML(me,h)}
+ <div class="bhand">${spect?'<span class="muted">Espectador: as mãos ficam escondidas.</span>':G.p[me].hand.map(u=>cardHTML(u,h,{hand:true})).join('')||'<span class="muted">mão vazia</span>'}</div>
+ <div class="muted small">Mão do adversário: ${G.p[op].hand.length} cartas · Partida ${esc(B.code)}</div></div>
+ <aside class="bside"><div class="pane" id="bAct">${actionsHTML()}</div><div class="pane" id="bDet">${detailHTML(findU(B.hover)||findU(B.sel&&B.sel.uid))}</div>
+ <div class="pane"><h3>Histórico</h3><ul class="blog">${G.log.slice(-80).reverse().map(l=>`<li class="${/^—/.test(l)?'tn':''}">${esc(l)}</li>`).join('')}</ul><button data-act="copylog">Copiar histórico</button></div></aside></div>`;
+ maybeModal()}
+function banner(){if(G.over){const w=G.over.winner;return`<div class="ban ${w===ME()?'win':''}">${w===ME()?'Vitória!':ME()<0?esc(G.p[w].name)+' venceu.':'Derrota.'}</div>`}
+ if(G.phase==='mull')return`<div class="ban">Troca de cartas inicial (mulligan)…</div>`;
+ if(G.pending){const inv=findU(G.pending.inv);return`<div class="ban">${G.pending.by===ME()?'Sua base foi invadida: escolha quem defende.':'Aguardando a Defesa da base do adversário…'}${inv?' ('+esc(hiddenFor(inv)?'unidade oculta':inv.name)+')':''}</div>`}
+ return ME()<0?'':`<div class="ban ${myTurn()?'go':''}">${myTurn()?'Sua vez.':'Vez do adversário. Você pode jogar Reações com as ações que guardou.'}</div>`}
+function detailHTML(u){if(!u)return'<p class="muted">Passe o mouse ou toque numa carta para ver o texto e as ferramentas.</p>';
+ if(hiddenFor(u))return`<h3>${u.trap?'Carta virada para baixo':'Carta oculta'}</h3><p>${u.trap?'Uma Armadilha ou Reação com Preparar. O dono dispara quando o Gatilho acontecer.':'Unidade com Tocaia. É revelada quando ataca ou é atacada.'}</p>`;
+ const c=u.c,isU=(c.t==='Unidade'||c.t==='Construção')&&!u.trap;const g=D();const kws=R.kwsIn(g,(c.h||'')+' '+(c.cat||''));
+ return`<h3 style="--nc:${NATCOL[c.nat]||'#999'}" class="nh">${esc(c.n)}</h3><p class="line"><b>${esc(c.t)}</b> · ${esc(c.nat)}${c.cl?' · '+esc(c.cl):''}${c.cat?' · '+esc(c.cat):''}</p>
+ <p class="line">Custo <b>${costTxt(u)}</b>${isU?` · Ataque <b>${atk(u)}</b> · Defesa <b>${dfn(u)}</b>${u.dmg?` · dano ${u.dmg}`:''}`:''}</p>
+ ${c.h?`<p class="txt">${CalShared.kwHtml(c.h)}</p>`:''}${u.mods.length?`<p class="muted">Modificações: ${u.mods.map(m=>esc(m.name)).join(', ')}</p>`:''}
+ ${kws.length?'<dl class="gl2">'+kws.map(k=>`<dt>${esc(k.k)}</dt><dd>${esc(k.d)}</dd>`).join('')+'</dl>':''}
+ ${alive(u)&&ME()>=0&&G.phase==='play'?toolsHTML(u):''}`}
+function toolsHTML(u){const own=u.owner===ME();const a=[];
+ if(u.trap&&own)a.push(`<button class="pri" data-tool="fire" data-uid="${u.uid}">Disparar (revelar e resolver)</button>`);
+ if(!u.trap){a.push(`<div class="tools"><span>Dano</span><button data-tool="dmg+" data-uid="${u.uid}">+1</button><button data-tool="dmg-" data-uid="${u.uid}">−1</button>
+ <span>Marcador +1/+1</span><button data-tool="cnt+" data-uid="${u.uid}">+1</button><button data-tool="cnt-" data-uid="${u.uid}">−1</button>
+ <span>Até o fim do turno</span><button data-tool="ta+" data-uid="${u.uid}">+1/+0</button><button data-tool="ta-" data-uid="${u.uid}">−1/−0</button><button data-tool="td+" data-uid="${u.uid}">+0/+1</button><button data-tool="td-" data-uid="${u.uid}">−0/−1</button></div>`);
+  a.push(`<div class="row"><button data-tool="tap" data-uid="${u.uid}">${u.tapped?'Desvirar':'Virar'}</button><button data-tool="hand" data-uid="${u.uid}">Devolver à mão</button><button class="warn" data-tool="kill" data-uid="${u.uid}">Destruir</button></div>`)}
+ return`<details class="tl" ${B.toolsOpen?'open':''}><summary>Ferramentas (efeitos manuais)</summary>${a.join('')}<p class="small muted">Use para aplicar efeitos ainda não automáticos. Tudo fica registrado no histórico.</p></details>`}
+function actionsHTML(){const me=ME();if(me<0)return'<p class="muted">Você está assistindo esta partida.</p><button data-act="leave">Voltar</button>';
+ if(G.over)return'<button data-act="leave">Voltar ao início</button>';
+ if(G.phase==='mull')return'<p class="muted">Aguardando a troca de cartas.</p>';
+ const P=G.p[me];let a='';const s=B.sel;const u=s&&findU(s.uid);
+ if(u&&s.type==='hand'&&u.owner===me){
+  if(s.mode==='trap')a+=`<p class="hint">Clique numa casa vazia do seu campo ou na sua base para preparar <b>${esc(u.name)}</b> virada para baixo.</p>`;
+  else if(myTurn()){
+   if(u.c.t==='Recurso')a+=P.energyPlayed?'<p class="muted">Você já fez a jogada de energia neste turno.</p>':`<button class="pri" data-act="energycard">Jogar como energia${u.cost.D?' (descarta '+u.cost.D+')':''}</button>`;
+   else{
+    if(isTrapCard(u.c))a+=canSetTrap(me,u)?`<button class="pri" data-act="trap">Preparar virada para baixo</button>`:'<p class="muted">Sem ação ou energia para preparar.</p>';
+    if(u.c.t!=='Armadilha'){const sup=isSupported(u.name);
+     if(sup&&!isTrapCard(u.c)){if(canPlay(me,u)){const k=needsTarget(u);a+=`<p class="hint">${k==='place'?'Clique numa casa verde do seu campo ou na sua base'+(baseCost(u).R+baseCost(u).D<u.cost.R+u.cost.D?' (na base custa '+((baseCost(u).D?baseCost(u).D+'D ':'')+(baseCost(u).R?baseCost(u).R+'R':''))+')':'')+'.':k==='row'?'Clique numa fileira do tabuleiro.':k?'Clique no alvo destacado.':'Efeito automático.'}</p>`;if(!k)a+=`<button class="pri" data-act="playnow">Jogar ${esc(u.name)}</button>`;if(u.kw.tocaia)a+=`<label class="chk"><input type="checkbox" id="hideChk" ${B.hide?'checked':''}> Jogar oculta (Tocaia)</label>`}
+      else a+=`<p class="muted">${P.actions<1?'Sem ações.':uniqueBlocked(me,u)?'Já existe uma cópia em jogo (Única/Herói).':'Energia ou cartas insuficientes.'}</p>`}
+     else if(!sup||u.c.t==='Reação'){a+=canPlayManual(me,u)?`<button data-act="manual">Jogar com efeito manual</button><p class="small muted">O efeito desta carta ainda não é automático: o jogo paga o custo e registra o texto; apliquem o efeito com as ferramentas.</p>`:'<p class="muted">Sem ação ou energia para jogar.</p>'}}}}
+  else if(u.c.t==='Reação'&&G.phase==='play'){a+=canPlayManual(me,u)?`<button class="pri" data-act="manual">Jogar Reação (efeito manual)</button><p class="small muted">Gasta 1 ação guardada e o custo.</p>`:'<p class="muted">Sem ação guardada ou energia para esta Reação.</p>'}
+  a+=`<button data-act="cancel">Cancelar seleção</button><hr>`}
+ else if(u&&s.type==='unit'&&u.owner===me&&myTurn()){const abs=abilities(u);a+=`<p class="hint">Verde: mover. Vermelho: atacar.${u.loc==='base'?' Sair da base custa 1 ação.':''}</p>`;for(const ab of abs)a+=`<button data-act="ab" data-ab="${ab.id}">${esc(ab.label)}</button>`;a+=`<button data-act="cancel">Cancelar seleção</button><hr>`}
+ else if(s&&s.type==='ability')a+=`<p class="hint">Escolha o alvo destacado.</p><button data-act="cancel">Cancelar</button><hr>`;
+ if(myTurn())a+=`<button data-act="basic" ${P.energyPlayed||!P.hand.length?'disabled':''}>Recurso Básico (descartar 1 carta)</button><button class="pri end" data-act="end">Encerrar turno</button>`;
+ a+=`<details class="tl"><summary>Ferramentas do jogador</summary><div class="tools"><span>Sua vida</span><button data-ptool="life+">+1</button><button data-ptool="life-">−1</button><span>Vida dele</span><button data-ptool="olife+">+1</button><button data-ptool="olife-">−1</button></div>
+ <div class="row"><button data-ptool="draw">Comprar 1</button><button data-ptool="discard">Descartar…</button><button data-ptool="search">Procurar no deck…</button><button data-ptool="grave">Do cemitério para a mão…</button><button data-ptool="shuffle">Embaralhar deck</button><button data-ptool="energy+">+1 energia neste turno</button></div></details>
+ <button data-act="leave" class="small">Sair da mesa (a partida continua salva)</button>`;
+ return a}
+
+/* ---------- modais ---------- */
+let modalKey=null;
+function modal(html,key){modalKey=key||null;let m=$('#bmodal');if(!m){m=document.createElement('div');m.id='bmodal';document.body.appendChild(m)}m.innerHTML=`<div class="box">${html}</div>`;m.hidden=false;return m}
+function closeModal(){const m=$('#bmodal');if(m){m.hidden=true;m.innerHTML=''}modalKey=null}
+function chooseCards(title,list,n,{min=n,ok='Confirmar',cancel=true,names=false}={}){return new Promise(res=>{const chosen=new Set();
+ const draw=()=>{const m=modal(`<h3>${esc(title)}</h3><div class="pick">${list.map((u,i)=>`<div class="pk ${chosen.has(i)?'on':''}" data-pk="${i}">${names?`<div class="bc"><div class="top"><span class="cn">${esc(u)}</span></div><div class="ty">${esc(CARDS[u]?CARDS[u].t:'')}</div></div>`:cardHTML(u,null)}</div>`).join('')||'<p class="muted">Nada para escolher.</p>'}</div>
+  <div class="row"><button class="pri" data-mok ${chosen.size<min||chosen.size>n?'disabled':''}>${esc(ok)} (${chosen.size}/${n})</button>${cancel?'<button data-mcancel>Cancelar</button>':''}</div>`,'choose');
+  m.onclick=e=>{const pk=e.target.closest('[data-pk]');if(pk){const i=+pk.dataset.pk;chosen.has(i)?chosen.delete(i):chosen.size<n&&chosen.add(i);draw();return}
+   if(e.target.closest('[data-mok]')){closeModal();res(list.filter((_,i)=>chosen.has(i)))}if(e.target.closest('[data-mcancel]')){closeModal();res(null)}}};draw()})}
+async function maybeModal(){if(modalKey==='choose')return;const me=ME();if(me<0||!G)return;
+ if(G.phase==='mull'&&!G.mull[me]){const other=1-me;const waitFirst=me===1&&!G.mull[0];
+  if(waitFirst){if(modalKey!=='wait')modal('<h3>Troca de cartas</h3><p>Aguardando o adversário trocar as cartas dele. Depois é a sua vez.</p>','wait');return}
+  if(modalKey==='mull')return;modalKey='mull';
+  const pick=await chooseCards(`Mulligan: escolha as cartas que quer trocar (${G.first===me?'você começa':'o adversário começa'})`,G.p[me].hand,G.p[me].hand.length,{min:0,ok:'Trocar e continuar',cancel:false});
+  mulligan(me,pick.map(u=>u.uid));G.mull[me]=true;if(G.mull[0]&&G.mull[1]){G.phase='play';startTurn(G.first)}commit();return}
+ if(modalKey==='wait'&&!(G.phase==='mull'))closeModal();
+ if(G.pending&&G.pending.by===me){const inv=findU(G.pending.inv);const ds=G.p[me].base.filter(b=>inv&&canDefend(b,inv));
+  if(!inv||!alive(inv)||!ds.length||G.over){G.pending=null;closeModal();commit();return}
+  const m=modal(`<h3>Defesa da base</h3><p><b>${esc(hiddenFor(inv)?'Uma unidade oculta':inv.name)}</b> invadiu a sua retaguarda. Cada unidade da base pode atacá-la gastando 1 ação (você tem ${G.p[me].actions}).</p>
+   <div class="pick">${ds.map(b=>`<div class="pk" data-def="${b.uid}">${cardHTML(b,null)}</div>`).join('')}</div><div class="row"><button data-nodef>Não defender</button></div>`,'def');
+  m.onclick=e=>{const d=e.target.closest('[data-def]');if(d){doDefend(findU(+d.dataset.def),inv);closeModal();commit();return}if(e.target.closest('[data-nodef]')){G.pending=null;log(`${G.p[me].name} não defende.`);closeModal();commit()}};return}
+ if(modalKey==='def'&&!(G.pending&&G.pending.by===me))closeModal()}
+
+/* ---------- ações ---------- */
+async function pay(u,k){let disc=[];if(k.D){disc=await chooseCards(`Descarte ${k.D} carta(s) para pagar ${u.name}`,G.p[ME()].hand.filter(x=>x!==u),k.D);if(!disc)return null}return disc}
+async function playAt(u,target){const me=ME();const k=target&&target.base?baseCost(u):u.cost;if(!canAffordK(me,k))return toast('Energia insuficiente.');const disc=await pay(u,k);if(!disc)return;
+ if(playCard(me,u,target,disc,{hidden:B.hide})){B.hide=false;B.sel=null;commit()}}
+function afterMove(u,inv){const op=OPP();if(inv&&alive(u)&&G.p[op].base.some(b=>canDefend(b,u))){G.pending={inv:u.uid,by:op};log(`${u.name} invade! ${G.p[op].name} pode defender com a base.`)}commit()}
+async function clickCard(x){const me=ME();if(me<0||G.over)return;const s=B.sel;const su=s&&findU(s.uid);
+ if(myTurn()&&su){
+  if(s.type==='unit'&&x.owner!==me&&canAttack(su,x)){doAttack(su,x);if(!alive(su)||su.attacked)B.sel=null;return commit()}
+  if(s.type==='hand'&&!s.mode){const k=needsTarget(su);if(k&&k!=='place'&&k!=='row'&&validTargets(me,su).includes(x))return playAt(su,x);if(k==='row'&&x.loc==='board')return playAt(su,{row:x.r})}
+  if(s.type==='ability'&&abilityTargets(su,s.ab).includes(x)){useAbility(su,s.ab.id,x,s.disc);B.sel=null;return commit()}}
+ if(x.owner===me&&x.loc==='hand'){B.sel=s&&s.uid===x.uid?null:{type:'hand',uid:x.uid};B.hide=false;B.hover=x.uid;return render()}
+ if(x.owner===me&&alive(x)&&!x.trap){B.sel=s&&s.uid===x.uid?null:{type:'unit',uid:x.uid};B.hover=x.uid;return render()}
+ B.hover=x.uid;render()}
+async function clickCell(r,c){const me=ME();const s=B.sel;const u=s&&findU(s.uid);if(!u)return;
+ if(s.mode==='trap'){if(trapCells(me).some(p=>p.r===r&&p.c===c)){const disc=await pay(u,u.cost);if(!disc)return;if(setTrap(me,u,{r,c},disc)){B.sel=null;commit()}}return}
+ if(!myTurn())return;
+ if(s.type==='hand'){const k=needsTarget(u);if(k==='place'&&placementCells(me,u).some(p=>p.r===r&&p.c===c)&&canPlay(me,u)&&canAffordFull(me,u))return playAt(u,{r,c});if(k==='row'&&canPlay(me,u))return playAt(u,{row:r})}
+ if(s.type==='unit'){const m=moveTargets(u).find(m=>m.r===r&&m.c===c);if(m){const inv=doMove(u,m);afterMove(u,inv)}}}
+async function clickBase(pi){const me=ME();const s=B.sel;const u=s&&findU(s.uid);if(!u||pi!==me)return;
+ if(s.mode==='trap'){const disc=await pay(u,u.cost);if(!disc)return;if(setTrap(me,u,{base:true},disc)){B.sel=null;commit()}return}
+ if(!myTurn())return;
+ if(s.type==='hand'&&needsTarget(u)==='place'&&canPlay(me,u))return playAt(u,{base:true});
+ if(s.type==='unit'){const m=moveTargets(u).find(m=>m.base);if(m){doMove(u,m);B.sel=null;commit()}}}
+async function act(a,el){const me=ME();const s=B.sel;const u=s&&findU(s.uid);
+ if(a==='leave')return leave();
+ if(a==='copylog'){const txt=`Calamitas 0.5 — partida ${B.code}\n`+G.log.join('\n');try{await navigator.clipboard.writeText(txt);toast('Histórico copiado')}catch(e){modal(`<h3>Histórico</h3><textarea style="width:100%;height:50vh">${esc(txt)}</textarea><div class="row"><button data-mcancel>Fechar</button></div>`).onclick=e=>{if(e.target.closest('[data-mcancel]'))closeModal()}}return}
+ if(a==='cancel'){B.sel=null;return render()}
+ if(a==='playnow'&&u)return playAt(u,null);
+ if(a==='trap'&&u){B.sel={...s,mode:'trap'};return render()}
+ if(a==='manual'&&u){const disc=await pay(u,u.cost);if(!disc)return;if(playManual(me,u,disc)){B.sel=null;commit()}return}
+ if(a==='energycard'&&u){let disc=[];if(u.cost.D){disc=await chooseCards(`Descarte ${u.cost.D} carta para jogar ${u.name}`,G.p[me].hand.filter(x=>x!==u),u.cost.D);if(!disc)return}if(energyCard(me,u,disc)){B.sel=null;commit()}return}
+ if(a==='basic'){const d=await chooseCards('Descarte 1 carta para ganhar 1 Recurso Básico',G.p[me].hand,1);if(d&&d[0]&&energyBasic(me,d[0])){B.sel=null;commit()}return}
+ if(a==='ab'&&u){const ab=abilities(u).find(x=>x.id===el.dataset.ab);if(!ab)return;const A=AB[u.name];let disc;if(ab.id==='ab'&&A&&A.D){disc=await chooseCards(`Descarte ${A.D} carta para usar a habilidade`,G.p[me].hand,A.D);if(!disc)return}
+  if(ab.t){B.sel={type:'ability',uid:u.uid,ab,disc};return render()}useAbility(u,ab.id,null,disc);B.sel=null;return commit()}
+ if(a==='end')return endMyTurn()}
+async function endMyTurn(){const me=ME();if(!myTurn())return;const ex=handExcess(me);if(ex){const d=await chooseCards(`Limite de mão: descarte ${ex} carta(s)`,G.p[me].hand,ex,{cancel:false});discardCards(me,d)}
+ B.sel=null;endTurn();if(!G.over)startTurn(1-me);commit()}
+function tool(kind,u){const me=ME();const nm=G.p[me].name;const L=t=>log(`${nm} (manual): ${t}`);
+ if(kind==='fire'){fireTrap(u);B.sel=null}
+ else if(kind==='dmg+'){u.dmg++;L(`1 de dano em ${u.name}.`);checkDeaths()}
+ else if(kind==='dmg-'){if(u.dmg>0){u.dmg--;L(`remove 1 de dano de ${u.name}.`)}}
+ else if(kind==='cnt+'){u.cnt++;L(`marcador +1/+1 em ${u.name}.`)}
+ else if(kind==='cnt-'){u.cnt--;L(`remove marcador +1/+1 de ${u.name}.`);checkDeaths()}
+ else if(kind==='ta+'){u.tA++;L(`${u.name} ganha +1/+0 até o fim do turno.`)}
+ else if(kind==='ta-'){u.tA--;L(`${u.name} recebe −1/−0 até o fim do turno.`)}
+ else if(kind==='td+'){u.tD++;L(`${u.name} ganha +0/+1 até o fim do turno.`)}
+ else if(kind==='td-'){u.tD--;L(`${u.name} recebe −0/−1 até o fim do turno.`);checkDeaths()}
+ else if(kind==='tap'){u.tapped=!u.tapped;L(`${u.tapped?'vira':'desvira'} ${u.name}.`)}
+ else if(kind==='hand'){L(`devolve ${u.name} à mão do dono.`);bounce(u);B.sel=null}
+ else if(kind==='kill'){L(`destrói ${u.name}.`);destroy(u,null);B.sel=null}
+ checkWin();commit()}
+async function ptool(kind){const me=ME(),op=1-me;const P=G.p[me];const nm=P.name;const L=t=>log(`${nm} (manual): ${t}`);
+ if(kind==='life+'){P.life++;L(`ganha 1 de vida (${P.life}).`)}
+ else if(kind==='life-'){P.life--;L(`perde 1 de vida (${P.life}).`)}
+ else if(kind==='olife+'){G.p[op].life++;L(`${G.p[op].name} ganha 1 de vida (${G.p[op].life}).`)}
+ else if(kind==='olife-'){G.p[op].life--;L(`${G.p[op].name} perde 1 de vida (${G.p[op].life}).`)}
+ else if(kind==='draw'){draw(P);L('compra 1 carta.')}
+ else if(kind==='discard'){const d=await chooseCards('Descartar quais cartas?',P.hand,P.hand.length,{min:1});if(!d||!d.length)return;discardCards(me,d);L(`descarta ${d.map(x=>x.name).join(', ')}.`)}
+ else if(kind==='search'){const names=[...new Set(P.deck)].sort((a,b)=>a.localeCompare(b,'pt'));const d=await chooseCards('Procurar no deck: escolha 1 carta para a mão (o deck é embaralhado)',names,1,{names:true});if(!d||!d.length)return;const i=P.deck.lastIndexOf(d[0]);P.deck.splice(i,1);shuffle(P.deck);const x=mk(d[0],me);x.loc='hand';P.hand.push(x);L(`procura uma carta no deck e põe na mão.`)}
+ else if(kind==='grave'){const names=[...new Set(P.grave)];const d=await chooseCards('Do cemitério para a mão: escolha 1 carta',names,1,{names:true});if(!d||!d.length)return;P.grave.splice(P.grave.lastIndexOf(d[0]),1);const x=mk(d[0],me);x.loc='hand';P.hand.push(x);L(`devolve ${d[0]} do cemitério para a mão.`)}
+ else if(kind==='shuffle'){shuffle(P.deck);L('embaralha o deck.')}
+ else if(kind==='energy+'){P.pool++;L('gera 1 energia neste turno.')}
+ checkWin();commit()}
+function showGrave(pi){const P=G.p[pi];const c={};for(const n of P.grave)c[n]=(c[n]||0)+1;
+ modal(`<h3>Cemitério de ${esc(P.name)}</h3><ul>${Object.entries(c).map(([n,q])=>`<li>${q}× ${esc(n)}</li>`).join('')||'<li class="muted">vazio</li>'}</ul><div class="row"><button data-mcancel>Fechar</button></div>`).onclick=e=>{if(e.target.closest('[data-mcancel]'))closeModal()}}
+function leave(){if(B.unsub){B.unsub();B.unsub=null}if(B.rh){try{B.rh.leave()}catch(e){}B.rh=null}clearInterval(B.timer);closeModal();B.code=null;G=null;B.doc=null;renderLobby()}
+
+/* ---------- eventos ---------- */
+document.addEventListener('click',e=>{if(!document.querySelector('#v-partida.on')||!G&&!e.target.closest('#bt'))return;
+ if(e.target.closest('#bmodal'))return;
+ const tg=e.target.closest('[data-tool]');if(tg){const u=findU(+tg.dataset.uid);if(u)tool(tg.dataset.tool,u);return}
+ const pt=e.target.closest('[data-ptool]');if(pt)return ptool(pt.dataset.ptool);
+ const gv=e.target.closest('[data-grave]');if(gv){e.preventDefault();return showGrave(+gv.dataset.grave)}
+ const ac=e.target.closest('#bt [data-act]');if(ac)return act(ac.dataset.act,ac);
+ if(!G||B.view!=='game')return;
+ const pl=e.target.closest('[data-player]');if(pl){const s=B.sel,u=s&&findU(s.uid);if(u&&s.type==='unit'&&myTurn()){const t={player:+pl.dataset.player};if(canAttack(u,t)){doAttack(u,t);B.sel=null;commit()}}return}
+ const cd=e.target.closest('#bt [data-uid]');if(cd&&!e.target.closest('details')){const x=findU(+cd.dataset.uid);if(x)return clickCard(x)}
+ const ce=e.target.closest('[data-cell]');if(ce){const[r,c]=ce.dataset.cell.split(',').map(Number);return clickCell(r,c)}
+ const bs=e.target.closest('[data-base]');if(bs)return clickBase(+bs.dataset.base)});
+document.addEventListener('toggle',e=>{if(e.target.matches&&e.target.matches('#bDet details.tl'))B.toolsOpen=e.target.open},true);
+document.addEventListener('change',e=>{if(e.target.id==='hideChk')B.hide=e.target.checked});
+document.addEventListener('mouseover',e=>{if(!G||B.view!=='game')return;const cd=e.target.closest('#bt .bbase [data-uid], #bt .bboard [data-uid], #bt .bhand [data-uid], #bt .docn');if(!cd)return;const id=+cd.dataset.uid;if(id!==B.hover){B.hover=id;const el=$('#bDet');if(el)el.innerHTML=detailHTML(findU(id))}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&B.view==='game'&&B.sel){B.sel=null;render()}});
+
+window.CalBattle={show(){if(!window.CalShared||!CalShared.D()){setTimeout(()=>this.show(),300);return}init();if(B.view==='lobby')renderLobby()}};
+}
