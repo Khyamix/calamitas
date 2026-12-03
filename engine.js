@@ -250,9 +250,9 @@ const FX={
  'Redemoinho':{t:'bounce',f:x=>totalCost(x.c)<=2,play:(p,u,t)=>bounce(t)},
  'Carga de Pinças':{play:p=>{for(const x of units(p))if(x.c.nat==='Crustáceos')x.tA+=2}},
  'Muda Coletiva':{play:p=>{for(const x of units(p))if(x.c.nat==='Crustáceos'){x.dmg=0;x.cnt++;x.attacked=true}}},
- 'Círculo de Cura':{play:p=>{for(const x of units(p))x.dmg=Math.max(0,x.dmg-2)}},
+ 'Círculo de Cura':{play:p=>{const n=2+(G.xR||0);for(const x of units(p))x.dmg=Math.max(0,x.dmg-n)}},
  'Bênção da Natureza':{play:p=>{const n=units(p).filter(x=>x.c.nat==='Mamíferos').length>=4?2:1;for(const x of units(p))if(x.loc==='board'&&x.c.nat==='Mamíferos'){x.tA+=n;x.tD+=n}}},
- 'Feromônio de Ataque':{play:p=>{const cl={};for(const x of units(p))if(x.c.cl)cl[x.c.cl]=(cl[x.c.cl]||0)+1;const best=Object.entries(cl).sort((a,b)=>b[1]-a[1])[0];if(best)for(const x of units(p))if(x.c.cl===best[0])x.buffs.push({a:2,exp:G.turnNo+1})}},
+ 'Feromônio de Ataque':{play:p=>{const cl={};for(const x of units(p))if(x.c.cl)cl[x.c.cl]=(cl[x.c.cl]||0)+1;const best=Object.entries(cl).sort((a,b)=>b[1]-a[1])[0];if(best)for(const x of units(p))if(x.c.cl===best[0])x.buffs.push({a:2+(G.xR||0),exp:G.turnNo+1})}},
  'Feromônio de Agregação':{play:p=>{if(typeof window!=='undefined'&&window.__calSearch)return tutor(p,c=>c.nat==='Insetos'&&c.t==='Unidade','até 2 unidades Insetos do mesmo clã',2);const x=tutor(p,c=>c.nat==='Insetos'&&c.t==='Unidade','uma unidade Inseto');if(x&&x.c.cl)tutor(p,c=>c.nat==='Insetos'&&c.t==='Unidade'&&c.cl===x.c.cl,'outra')}},
  'Convocar Colmeia':{play:p=>{const P=G.p[p];for(let i=0;i<5&&P.deck.length;i++){const n=P.deck.pop();if(CARDS[n].t==='Unidade'&&CARDS[n].nat==='Insetos'){const x=mk(n,p);x.loc='hand';P.hand.push(x)}else P.grave.push(n)}log('Convocar Colmeia revela 5 cartas.')}},
  'A Serviço da Rainha!':{play:p=>{const P=G.p[p];while(P.deck.length){const n=P.deck.pop();if(CARDS[n].t==='Unidade'&&CARDS[n].nat==='Insetos'){const x=mk(n,p);const cells=placementCells(p,x);if(cells.length)placeOnBoard(x,cells[0].r,cells[0].c);else{x.loc='base';P.base.push(x)}log(`A serviço da rainha: ${n} entra em jogo.`);break}else P.grave.push(n)}}},
@@ -345,7 +345,7 @@ const AB={
  'General Impiedoso':{label:'Sacrifique 1 Formicus: +1/+1 no General',cond:u=>units(u.owner).some(x=>x!==u&&x.c.cl==='Formicus'),use:u=>{const v=units(u.owner).filter(x=>x!==u&&x.c.cl==='Formicus').sort((a,b)=>totalCost(a.c)+atk(a)-totalCost(b.c)-atk(b))[0];if(v){destroy(v,null);u.cnt++}}},
  'Coletoras':{label:'Sacrifique: busca um Recurso no deck',sac:1,use:u=>tutor(u.owner,c=>c.t==='Recurso','um Recurso')},
  'B5D4':{label:'1R: +2/+0 no turno',R:1,use:u=>{u.tA+=2}},
- 'Águia Careca':{label:'1R: +0/+2 no turno',R:1,use:u=>{u.tD+=2}},
+
  'Guerreiro Robusto':{label:'1D: +0/+2 no turno',D:1,use:u=>{u.tD+=2}},
  'Garça Marcial':{label:'1D: +2/+1 no turno',D:1,use:u=>{u.tA+=2;u.tD+=1}},
  'Mutante Adaptativo':{label:'1R: +2/+0 no turno',R:1,once:1,use:u=>{u.tA+=2}},
@@ -361,7 +361,17 @@ Object.assign(AB,{
 function genAb(u){if(AB[u.name])return null;const h=u.c.h||'';const i=h.search(/Ativar[:,]/);if(i<0)return null;
  const pre=h.slice(Math.max(0,h.lastIndexOf('.',i-1)+1,h.lastIndexOf(';',i-1)+1),i);const R=(pre.match(/(\d)R/)||[])[1];
  const txt=h.slice(i).replace(/^Ativar[:,]\s*/,'').split(/(?<=\.)\s/)[0];return{R:R?+R:0,txt}}
-function hasActivation(u){return!!(AB[u.name]||genAb(u)||u.kw.ecdise)}
+function quickAbs(u){const o=[];const re=/(?:^|[.;]\s*)(\d)R:\s*([^.]+)\./g;let m;while((m=re.exec(u.c.h||'')))o.push({R:+m[1],txt:m[2]});return o}
+function canQuick(u){const P=G.p[u.owner];return!G.over&&alive(u)&&!u.trap&&u.loc!=='hand'&&P.actions>=1&&quickAbs(u).length>0}
+function useQuick(u,i,k){const q=quickAbs(u)[i];const P=G.p[u.owner];k=Math.max(1,k|0);if(!q||P.actions<1||q.R*k>energyAvail(u.owner))return false;
+ P.actions--;payR(u.owner,q.R*k);const t=q.txt;let m,done=true;
+ if((m=t.match(/remova (\d) de dano desta unidade/i)))u.dmg=Math.max(0,u.dmg-(+m[1])*k);
+ else if((m=t.match(/ganha \+(\d)\/\+(\d) até o fim do turno/i))){u.tA+=(+m[1])*k;u.tD+=(+m[2])*k}
+ else if((m=t.match(/ganha Escudo \+(\d) até o fim do turno/i)))u.tKw.escudo=kwN(u,'escudo')+(+m[1])*k;
+ else if((m=t.match(/ganha (Atropelar|Iniciativa) até o fim do turno/i)))u.tKw[m[1].toLowerCase()==='atropelar'?'atropelar':'inic']=true;
+ else done=false;
+ log(`${u.name}: paga ${q.R*k}R${k>1?` (${k} vezes)`:''}. ${t}${done?'':' (efeito manual)'}.`);return true}
+function hasActivation(u){return!!(AB[u.name]||genAb(u)||u.kw.ecdise||quickAbs(u).length)}
 function abilities(u){if(G.over||G.turn!==u.owner||!alive(u))return[];const o=[];const P=G.p[u.owner];if(P.actions<1)return o;if(isSick(u))return o;
  if(u.kw.ecdise&&!u.attacked&&!u.tapped)o.push({id:'ecdise',label:'Ecdise: cura total e +1/+1',t:null});
  const a=AB[u.name];if(a){if(a.tap&&(u.tapped||u.attacked&&isUnit(u)))return o;if(a.board&&u.loc!=='board')return o;if(a.once&&u.onceUsed===G.turnNo)return o;

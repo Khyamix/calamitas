@@ -1,0 +1,9 @@
+ARTES DAS CARTAS — Calamitas Online
+
+1. Salve cada arte como JPG, 600 x 450 pixels (proporção 4:3), qualidade ~80 (cerca de 50 KB).
+2. O nome do arquivo é o nome da carta sem acento, em minúsculas, com hífens no lugar de espaços.
+   Exemplos: "Sapo Boi" -> sapo-boi.jpg ; "Kraken, Soberano dos Oito" -> kraken-soberano-dos-oito.jpg
+   A lista completa de nomes de arquivo está em artes_lista.csv.
+3. Coloque os arquivos nesta pasta (art/) e acrescente o nome (sem .jpg) em index.json:
+   ["sapo-boi", "kraken-soberano-dos-oito"]
+Carta sem arte continua aparecendo normalmente, só com o texto.

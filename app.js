@@ -102,13 +102,18 @@ function filtered(){
   type:(a,b)=>R.TYPES.indexOf(a.t)-R.TYPES.indexOf(b.t)||a.cost.tot-b.cost.tot,atk:(a,b)=>(b.a??-1)-(a.a??-1),def:(a,b)=>(b.d??-1)-(a.d??-1)}[f.sort];
  return L.sort(by);
 }
+/* ---------- artes: art/<arquivo>.jpg, listadas em art/index.json ---------- */
+const artSlug=n=>String(n).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+let ART=new Set();
+fetch('art/index.json',{cache:'no-cache'}).then(r=>r.ok?r.json():[]).then(a=>{ART=new Set(a||[]);if(ART.size){try{renderList()}catch(e){}dispatchEvent(new Event('calamitas-art'))}}).catch(()=>{});
+function artHTML(n,cls){const s=artSlug(n);return ART.has(s)?`<img class="art ${cls||''}" src="art/${s}.jpg" alt="" loading="lazy" onerror="this.remove()">`:''}
 function cardHtml(c){
  const q=S.cur?(S.cur.cards[c.n]||0):0, mx=R.maxCopies(c);
  const stat=(c.a!=null||c.d!=null)?`<span class="st"><span class="a" title="Ataque">⚔ ${c.a??0}</span><span class="df" title="Defesa">⛨ ${c.d??0}</span></span>`:'<span></span>';
  return `<div class="card ${q?'in':''}" style="${nc(c.nat)}" data-card="${esc(c.n)}" tabindex="0">
  <div class="hd"><span class="nm">${esc(c.n)}</span><span class="cost">${costHtml(c)}</span></div>
  <div class="meta"><span class="tbadge" style="--tc:${R.TYPECOL[c.t]||'#666'}">${esc(c.t)}</span> ${c.cl?'<b>'+esc(c.cl)+'</b>':''}${c.cat?' · '+esc(c.cat):''}</div>
- ${c.h?`<div class="tx">${kwHtml(c.h)}</div>`:''}
+ ${artHTML(c.n,'g')}${c.h?`<div class="tx">${kwHtml(c.h)}</div>`:''}
  <div class="ft">${stat}${S.cur?`<span class="qty"><button data-q="-1" aria-label="Tirar uma">−</button><b>${q}</b><button data-q="1" aria-label="Pôr uma" ${q>=mx?'disabled':''}>+</button></span>`:''}</div></div>`;
 }
 function renderList(){
@@ -158,7 +163,7 @@ function renderAll(){renderDecks();renderList();renderDeck();}
 const tip=$('#tip');
 function tipCard(c){
  const kws=c.kws; const stat=(c.a!=null||c.d!=null)?` · ⚔ ${c.a??0} / ⛨ ${c.d??0}`:'';
- return `<h3>${esc(c.n)}</h3><div class="meta"><b>${esc(c.t)}</b> · ${esc(c.nat)}${c.cl?' · '+esc(c.cl):''}${c.cat?' · '+esc(c.cat):''}${stat}</div>
+return `${artHTML(c.n,'t')}<h3>${esc(c.n)}</h3><div class="meta"><b>${esc(c.t)}</b> · ${esc(c.nat)}${c.cl?' · '+esc(c.cl):''}${c.cat?' · '+esc(c.cat):''}${stat}</div>
  <div class="cost" style="margin-top:4px">${costHtml(c)}</div>${c.h?`<div class="tx">${kwHtml(c.h)}</div>`:''}
  ${kws.length?'<dl>'+kws.map(k=>`<dt>${esc(k.k)}</dt><dd>${esc(k.d)}</dd>`).join('')+'</dl>':''}`;
 }
@@ -229,7 +234,7 @@ function route(){
   D=R.prepare(raw); STARTERS=st;
  }catch(e){document.querySelector('main').innerHTML='<div class="empty">Não consegui carregar as cartas. Recarregue a página.</div>';return;}
  const dr=lsGet(LSD); if(dr&&dr.deck&&dr.deck.nat){S.cur=dr.deck;R.migrate(D,S.cur);S.curId=dr.id||null;S.dirty=!!dr.dirty;}
- window.CalShared={D:()=>D,decks:()=>S.decks,toast,esc,kwHtml,costHtml};
+ window.CalShared={D:()=>D,decks:()=>S.decks,toast,esc,kwHtml,costHtml,artHTML,artSlug};
  bind(); route(); renderAll(); initStore();
 })();
 }

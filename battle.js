@@ -146,7 +146,7 @@ function cardHTML(u,h,o={}){
  if(u.tapped)cls.push('tap');if(u.attacked&&alive(u)&&u.loc!=='hand')cls.push('atkd');if(u.hidden)cls.push('hid');if(u.owner!==me&&u.loc!=='hand')cls.push('foe');
  if(o.hand&&myTurn()&&(canPlay(me,u)||canSetTrap(me,u)||(u.c.t==='Recurso'&&!G.p[me].energyPlayed)))cls.push('ok');
  if(o.hand&&!myTurn()&&G.phase==='play'&&u.c.t==='Reação'&&canPlayManual(me,u))cls.push('ok');
- const sick=alive(u)&&!u.trap&&isSick(u);let actI='';if(alive(u)&&!u.trap&&u.loc!=='hand'&&hasActivation(u)){const can=u.owner===me&&myTurn()&&abilities(u).length>0;actI=`<i class="av ${can?'on':''}" title="${can?'Pode ativar agora: selecione a carta':'Tem habilidade de Ativar'}">⚡</i>`}
+ const sick=alive(u)&&!u.trap&&isSick(u);let actI='';if(alive(u)&&!u.trap&&u.loc!=='hand'&&hasActivation(u)){const can=u.owner===me&&(myTurn()&&abilities(u).length>0||canQuick(u)&&quickAbs(u).some(q=>q.R<=energyAvail(me)));actI=`<i class="av ${can?'on':''}" ${u.owner===me?`data-avu="${u.uid}"`:''} title="${can?'Clique para ativar':'Tem habilidade de Ativar'}">⚡</i>`}
  const st=isU&&!u.trap?`<div class="bst"><b class="a">${atk(u)}</b><b class="d">${alive(u)?remaining(u):dfn(u)}</b></div>`:'';
  return`<div class="${cls.join(' ')}" data-uid="${u.uid}" style="--nc:${NATCOL[c.nat]||'#999'}"><div class="top"><span class="cn">${esc(c.n)}</span><span class="cc">${costTxt(u)}</span></div>
  <div class="ty">${esc(c.t)}${c.cl?' · '+esc(c.cl):''}${u.trap?' · virada':''}</div><div class="bkw">${esc(kw)}</div>${st}
@@ -167,7 +167,7 @@ function render(){if(B.view!=='game')return;const root=$('#bt');hideZoom();
  const spect=ME()<0;const me=spect?0:ME(),op=1-me;const h=spect?{cells:new Set(),uids:new Set()}:highlights();
  const rows=me===0?[0,1,2,3]:[3,2,1,0];const lab=['Retaguarda dele','Vanguarda dele','Sua vanguarda','Sua retaguarda'];
  let b='';rows.forEach((r,i)=>{b+=`<div class="rl">${spect?['Retaguarda','Vanguarda','Vanguarda','Retaguarda'][i]:lab[i]}</div>`;for(let c=0;c<COLS;c++){const x=G.board[r][c];const k=r+','+c;b+=`<div class="cell ${i<2?'op':'mine'} ${h.cells.has(k)?'hlm':''} ${h.rows?'hlr':''}" data-cell="${k}">${x?cardHTML(x,h):''}${trapBadge(r,c)}</div>`}});
- const enz=pi=>{const sp=G.p[pi].energy.filter(e=>e.name!=='Recurso Básico');const nb=G.p[pi].energy.length-sp.length;return`<div class="benz"><span class="lbl">Energias</span>${sp.map(e=>`<div class="ec ${e.tapped?'off':''} ${e.agua?'agua':''}" data-en="${esc(e.name)}" data-enp="${pi}"><b>${esc(e.name)}</b><small>gera ${e.gen}${e.agua?' · Água':''}${e.tapped?' · usada':''}</small></div>`).join('')}${nb?`<div class="ec basic"><b>Recurso Básico ×${nb}</b></div>`:''}${!G.p[pi].energy.length?'<span class="muted small">nenhuma</span>':''}</div>`};
+ const enz=pi=>{const sp=G.p[pi].energy.filter(e=>e.name!=='Recurso Básico');const nb=G.p[pi].energy.length-sp.length;return`<div class="benz"><span class="lbl">Energias</span>${sp.map(e=>{const ix=G.p[pi].energy.indexOf(e);const ha=CARDS[e.name]&&/Ativar/.test(CARDS[e.name].h||'');const can=ha&&pi===me&&!e.tapped&&G.p[pi].actions>=1&&G.phase==='play'&&!G.over;return`<div class="ec ${e.tapped?'off':''} ${e.agua?'agua':''}" data-en="${esc(e.name)}" data-enp="${pi}">${ha?`<i class="av ${can?'on':''}" ${pi===me?`data-ena="${ix}"`:''} title="${can?'Ativar (vira esta energia e gasta 1 ação)':'Tem habilidade de Ativar'}">⚡</i>`:''}<b>${esc(e.name)}</b><small>gera ${e.gen}${e.agua?' · Água':''}${e.tapped?' · usada':''}</small></div>`}).join('')}${nb?`<div class="ec basic"><b>Recurso Básico ×${nb}</b></div>`:''}${!G.p[pi].energy.length?'<span class="muted small">nenhuma</span>':''}</div>`};
  const base=pi=>{const P=G.p[pi];const can=pi===me&&h.base;return`<div class="brow">${enz(pi)}<div class="bbase ${can?'hlm':''}" data-base="${pi}"><span class="lbl">Base ${pi===me&&!spect?'(sua)':'dele'}</span>${[...P.base,...(G.traps||[]).filter(t=>t.base&&t.owner===pi)].map(u=>cardHTML(u,h)).join('')||'<span class="muted">vazia</span>'}</div></div>${P.docs.length?`<div class="docz"><span class="lbl">Doutrinas em jogo ${pi===me&&!spect?'(suas)':'(dele)'} · ficam até serem removidas</span>${P.docs.map(u=>cardHTML(u,h)).join('')}</div>`:''}`};
  root.innerHTML=`<div class="bwrap"><div class="bmain">${banner()}${stripHTML(op,h)}${base(op)}<div class="bboard">${b}</div>${base(me)}${stripHTML(me,h)}
  <div class="bhand">${spect?'<span class="muted">Espectador: as mãos ficam escondidas.</span>':G.p[me].hand.map(u=>cardHTML(u,h,{hand:true})).join('')||'<span class="muted">mão vazia</span>'}</div>
@@ -183,11 +183,12 @@ function banner(){if(G.over){const w=G.over.winner;return`<div class="ban ${w===
 function detailHTML(u){if(!u)return'<p class="muted">Passe o mouse ou toque numa carta para ver o texto e as ferramentas.</p>';
  if(hiddenFor(u))return`<h3>${u.trap?'Carta virada para baixo':'Carta oculta'}</h3><p>${u.trap?'Uma Armadilha ou Reação com Preparar. O dono dispara quando o Gatilho acontecer.':'Unidade com Tocaia. É revelada quando ataca ou é atacada.'}</p>`;
  const c=u.c,isU=(c.t==='Unidade'||c.t==='Construção')&&!u.trap;const g=D();const kws=R.kwsIn(g,(c.h||'')+' '+(c.cat||''));
- return`<h3 style="--nc:${NATCOL[c.nat]||'#999'}" class="nh">${esc(c.n)}</h3><p class="line"><b>${esc(c.t)}</b> · ${esc(c.nat)}${c.cl?' · '+esc(c.cl):''}${c.cat?' · '+esc(c.cat):''}</p>
+ return`${CalShared.artHTML(c.n,'d')}<h3 style="--nc:${NATCOL[c.nat]||'#999'}" class="nh">${esc(c.n)}</h3><p class="line"><b>${esc(c.t)}</b> · ${esc(c.nat)}${c.cl?' · '+esc(c.cl):''}${c.cat?' · '+esc(c.cat):''}</p>
  <p class="line">Custo <b>${costTxt(u)}</b>${isU?` · Ataque <b>${atk(u)}</b> · Defesa <b>${dfn(u)}</b>${u.dmg?` · dano ${u.dmg}`:''}`:''}</p>
  ${c.h?`<p class="txt">${CalShared.kwHtml(c.h)}</p>`:''}${u.mods.length?`<p class="muted">Modificações: ${u.mods.map(m=>esc(m.name)).join(', ')}</p>`:''}
  ${kws.length?'<dl class="gl2">'+kws.map(k=>`<dt>${esc(k.k)}</dt><dd>${esc(k.d)}</dd>`).join('')+'</dl>':''}
- ${(alive(u)||u.loc==='trap')&&ME()>=0&&G.phase==='play'?toolsHTML(u):''}`}
+ ${u.owner===ME()&&G.phase==='play'&&!u.trap&&alive(u)?quickHTML(u):''}${(alive(u)||u.loc==='trap')&&ME()>=0&&G.phase==='play'?toolsHTML(u):''}`}
+function quickHTML(u){const qs=quickAbs(u);if(!qs.length)return'';const can=canQuick(u);return`<div class="qx">${qs.map((q,i)=>`<button class="pri" data-qx="${i}" data-uid="${u.uid}" ${can&&q.R<=energyAvail(u.owner)?'':'disabled'}>${q.R}R: ${esc(q.txt)}</button>`).join('')}<p class="small muted">Custa 1 ação (também no turno do adversário, com ações guardadas). Pode pagar várias vezes e somar.</p></div>`}
 function toolsHTML(u){const own=u.owner===ME();const a=[];
  if(u.trap&&own)a.push(`<button class="pri" data-tool="fire" data-uid="${u.uid}">Disparar (revelar e resolver)</button>`);
  if(!u.trap){a.push(`<div class="tools"><span>Dano</span><button data-tool="dmg+" data-uid="${u.uid}">+1</button><button data-tool="dmg-" data-uid="${u.uid}">−1</button>
@@ -341,18 +342,29 @@ function searchFromText(u){const h=u.c.h||'';const m=h.match(/procure no (?:seu 
  const CLS=new Set(Object.values(CARDS).map(c=>c.cl).filter(Boolean));for(const w of m[3].split(/\s+/)){if(CLS.has(w)&&!NATS.includes(w))cl=w}
  if(/muta[çc][ãa]o/.test(ph)&&t==='Modificação')cat=/muta/i;
  const f=c=>(!t||c.t===t)&&(!nat||c.nat===nat)&&(!cl||c.cl===cl)&&(!cat||cat.test(c.cat||''));return{f,label:m[3].replace(/^(uma|um|outra) /,''),n}}
+/* ---------- pagar até XR a mais ---------- */
+function extraMax(u){const m=(u.c.h||'').match(/pagar até (\d)R a mais/i);return m?+m[1]:0}
+function askExtra(u,baseR){const mx=Math.min(extraMax(u),energyAvail(ME())-baseR);if(mx<=0)return Promise.resolve(0);
+ return new Promise(res=>{const m=modal(`<h3>${esc(u.name)}: pagar R a mais?</h3><p class="txt">${CalShared.kwHtml(u.c.h)}</p><div class="row">${Array.from({length:mx+1},(_,i)=>`<button class="${i?'pri':''}" data-xr="${i}">${i?'+'+i+'R':'Nada a mais'}</button>`).join('')}</div>`,'choose');
+  m.onclick=e=>{const b=e.target.closest('[data-xr]');if(b){closeModal();res(+b.dataset.xr)}}})}
+function extraPer(h){const m=h.match(/([+-−]?\d)(?:\/([+-−]?\d))? (?:de dano )?(?:a mais )?(?:em cada alvo )?para cada R/i);return m}
 /* ---------- efeitos automáticos para jogadas com "efeito manual" ---------- */
 function pickTarget(title,list,player){return new Promise(res=>{const m=modal(`<h3>${esc(title)}</h3><div class="pick">${list.map(x=>`<div class="pk" data-tg="${x.uid}">${cardHTML(x,null)}</div>`).join('')||'<p class="muted">Nenhuma unidade válida.</p>'}</div><div class="row">${player?'<button class="pri" data-tgp>No adversário</button>':''}<button data-mcancel>Aplicar à mão (ferramentas)</button></div>`,'choose');
  m.onclick=e=>{const t=e.target.closest('[data-tg]');if(t){closeModal();res(findU(+t.dataset.tg))}if(e.target.closest('[data-tgp]')){closeModal();res('player')}if(e.target.closest('[data-mcancel]')){closeModal();res(null)}}})}
-async function manualAuto(u){const me=ME(),op=1-me;const h=u.c.h||'';const nm=G.p[me].name;
+async function manualAuto(u,xr){xr=xr||0;const me=ME(),op=1-me;const h=u.c.h||'';const nm=G.p[me].name;const pdm=(h.match(/\+(\d) de dano (?:em cada alvo )?para cada R/i)||[])[1];const bonus=pdm?(+pdm)*xr:0;
  const sr=/procure[^.]*e anexe/i.test(h)?null:searchFromText(u);if(sr&&!/Sacrifique|Remova do jogo/i.test(h.split(/procure/i)[0])){window.__calSearch(me,sr.f,sr.label,sr.n);return true}
  let m=h.match(/^Cause (\d+) de dano numa unidade alvo(?: ou (?:(\d+) de dano )?no adversário)?/i);
- if(m){const n=+m[1],np=m[2]?+m[2]:n;const pl=/no adversário/i.test(m[0]);const all=[...inPlay(me),...inPlay(op)].filter(x=>isUnit(x)&&!hiddenFor(x)&&canBeTargetedBy(x,me));
+ if(m){const n=+m[1]+bonus,np=(m[2]?+m[2]:+m[1])+bonus;const pl=/no adversário/i.test(m[0]);const all=[...inPlay(me),...inPlay(op)].filter(x=>isUnit(x)&&!hiddenFor(x)&&canBeTargetedBy(x,me));
   const t=await pickTarget(`${u.name}: escolha o alvo (${n} de dano)`,all,pl);if(!t)return false;
   if(t==='player'){hurtPlayer(op,np,u);return true}
   if(/Se ela for Mutantes, coloque nela 1 marcador/i.test(h)&&t.c.nat==='Mutantes'){t.cnt++;log(`${t.name} ganha 1 marcador +1/+1.`);return true}
-  const had=t.dmg>0;const d=dealDamage(null,t,n);log(`${u.name}: ${d} de dano em ${t.name}.`);if(had&&/já tinha dano, destrua-a/i.test(h)&&alive(t)){destroy(t,null)}checkDeaths();return true}
- m=h.match(/^Cause (\d+) de dano no adversário/i);if(m){hurtPlayer(op,+m[1],u);return true}
+  const had=t.dmg>0;const d=dealDamage(null,t,n);log(`${u.name}: ${d} de dano em ${t.name}.`);const m2=h.match(/e (\d+) de dano numa unidade adjacente a ela/i);if(m2&&t.loc==='board'){const adj=ORTH.map(([dr,dc])=>cell(t.r+dr,t.col+dc)).filter(x=>x&&isUnit(x)&&alive(x)&&!hiddenFor(x));const t2=await pickTarget(`${u.name}: segunda unidade, adjacente (${+m2[1]+bonus} de dano)`,adj,false);if(t2){const d2=dealDamage(null,t2,+m2[1]+bonus);log(`${u.name}: ${d2} de dano em ${t2.name}.`)}}if(had&&/já tinha dano, destrua-a/i.test(h)&&alive(t)){destroy(t,null)}checkDeaths();return true}
+ m=h.match(/^Cause (\d+) de dano no adversário/i);if(m){hurtPlayer(op,+m[1]+bonus,u);return true}
+ m=h.match(/^(?:A|Uma) unidade ?(inimiga|\S+)? alvo (ganha|recebe) ([+-−]\d)\/([+-−]\d) até o fim (do turno|da rodada)/i);
+ if(m){const num=x=>+x.replace('−','-');let A=num(m[3]),Dd=num(m[4]);const ex=h.match(/([+-−]\d)\/([+-−]\d) a mais para cada R/i);if(ex&&xr){A+=num(ex[1])*xr;Dd+=num(ex[2])*xr}
+  const q=m[1]&&m[1].toLowerCase();const list=[...inPlay(me),...inPlay(op)].filter(x=>isUnit(x)&&alive(x)&&!hiddenFor(x)&&canBeTargetedBy(x,me)&&(!q||(q==='inimiga'?x.owner===op:x.c.nat===m[1]||x.c.cl===m[1])));
+  const t=await pickTarget(`${u.name}: escolha o alvo (${A>=0?'+':''}${A}/${Dd>=0?'+':''}${Dd})`,list,false);if(!t)return false;
+  if(m[5]==='do turno'){t.tA+=A;t.tD+=Dd}else t.buffs.push({a:A,d:Dd,exp:G.turnNo+1});log(`${u.name}: ${t.name} ${A>=0?'+':''}${A}/${Dd>=0?'+':''}${Dd} até o fim ${m[5]}.`);checkDeaths();return true}
  m=h.match(/^Cause (\d+) de dano em cada unidade inimiga( no tabuleiro)?/i);if(m){const xs=(m[2]?boardCards(op):inPlay(op)).filter(isUnit);for(const x of xs)dealDamage(null,x,+m[1]);log(`${u.name}: ${m[1]} de dano em cada unidade inimiga${m[2]?' no tabuleiro':''}.`);checkDeaths();return true}
  m=h.match(/^Cause (\d+) de dano em cada unidade que não seja (\S+?)\./i);if(m){for(const x of[...inPlay(0),...inPlay(1)].filter(isUnit))if(x.c.nat!==m[2])dealDamage(null,x,+m[1]);log(`${u.name}: ${m[1]} de dano em cada unidade que não seja ${m[2]}.`);
   const b=h.match(/Suas unidades (\S+) ganham \+(\d)\/\+(\d) até o fim do turno/);if(b)for(const x of units(me))if(x.c.nat===b[1]){x.tA+=+b[2];x.tD+=+b[3]}checkDeaths();return true}
@@ -367,10 +379,33 @@ function girinoAsk(){const me=ME();if(!myTurn()||modalKey)return false;const P=G
    x.fresh=true;x.inT=G.turnNo;if(onB)placeOnBoard(x,r,col);else{x.loc='base';P.base.push(x)}log(`${P.name}: o Girino vira ${x.name}.`);onEnter(me,x);checkDeaths();commit();return}
   if(e.target.closest('[data-nogr]')){g.girT=G.turnNo;closeModal();commit()}};return true}
 
+async function activateFromIcon(u){const me=ME();if(u.owner!==me)return;
+ const abs=myTurn()?abilities(u):[];const qs=canQuick(u)?quickAbs(u).map((q,i)=>({q,i})).filter(o=>o.q.R<=energyAvail(me)):[];
+ const opts=[...abs.map(a=>({lbl:a.label,run:()=>{B.sel={type:'unit',uid:u.uid};return act('ab',{dataset:{ab:a.id}})}})),...qs.map(o=>({lbl:`${o.q.R}R: ${o.q.txt}`,run:()=>quickUse(u,o.i)}))];
+ if(!opts.length){const P=G.p[me];return toast(P.actions<1?'Sem ações sobrando.':isSick(u)&&myTurn()?'Enjoo: entrou neste turno.':u.tapped?'Já foi ativada nesta rodada.':!myTurn()?'No turno do adversário, só habilidades "XR:" podem ser usadas.':'Energia insuficiente ou condição não cumprida.')}
+ if(opts.length===1)return opts[0].run();
+ const m=modal(`<h3>${esc(u.name)}: ativar</h3><div class="qx">${opts.map((o,i)=>`<button class="pri" data-op="${i}">${esc(o.lbl)}</button>`).join('')}<button data-mcancel>Cancelar</button></div>`,'choose');
+ m.onclick=e=>{const b=e.target.closest('[data-op]');if(b){closeModal();opts[+b.dataset.op].run()}if(e.target.closest('[data-mcancel]'))closeModal()}}
+async function activateEnergy(ix){const me=ME();const P=G.p[me];const en=P.energy[ix];if(!en)return;const c=CARDS[en.name];if(!c)return;
+ if(G.phase!=='play'||G.over)return;if(en.tapped)return toast('Essa energia já foi usada nesta rodada.');if(P.actions<1)return toast('Sem ações sobrando.');
+ const h=c.h||'';const i=h.search(/Ativar[:,]/);const pre=h.slice(Math.max(0,h.lastIndexOf('.',i-1)+1),i);const R=+((pre.match(/(\d)R/)||[])[1]||0);
+ const txt=h.slice(i).replace(/^Ativar[:,]\s*/,'').split(/(?<=\.)\s/)[0];
+ en.tapped=true;if(R>energyAvail(me)){en.tapped=false;return toast('Energia insuficiente.')}
+ const m=txt.match(/previna (\d) de dano numa unidade( sua)? alvo/i);
+ if(m){const list=(m[2]?inPlay(me):[...inPlay(me),...inPlay(1-me)]).filter(x=>isUnit(x)&&alive(x)&&!hiddenFor(x));const t=await pickTarget(`${en.name}: previna ${m[1]} de dano`,list,false);if(!t){en.tapped=false;return}
+  P.actions--;if(R)payR(me,R);t.prevent=(t.prevent||0)+(+m[1]);log(`${P.name} ativa ${en.name}: ${t.name} previne ${m[1]} de dano neste turno.`)}
+ else{P.actions--;if(R)payR(me,R);log(`${P.name} ativa ${en.name}. Efeito manual: ${txt}`)}
+ commit()}
+async function quickUse(u,i){const q=quickAbs(u)[i];if(!q)return;const mx=Math.floor(energyAvail(u.owner)/q.R);if(mx<1)return toast('Energia insuficiente.');
+ const once=/Atropelar|Iniciativa/i.test(q.txt);let k=1;
+ if(mx>1&&!once)k=await new Promise(res=>{const m=modal(`<h3>${esc(u.name)}</h3><p>${q.R}R: ${esc(q.txt)}</p><p class="muted">Quantas vezes pagar nesta ativação?</p><div class="row">${Array.from({length:mx},(_,j)=>`<button class="pri" data-k="${j+1}">${j+1}× (${(j+1)*q.R}R)</button>`).join('')}<button data-mcancel>Cancelar</button></div>`,'choose');
+  m.onclick=e=>{const b=e.target.closest('[data-k]');if(b){closeModal();res(+b.dataset.k)}if(e.target.closest('[data-mcancel]')){closeModal();res(0)}}});
+ if(!k)return;if(useQuick(u,i,k))commit()}
+
 /* ---------- ações ---------- */
 async function pay(u,k){let disc=[];if(k.D){disc=await chooseCards(`Descarte ${k.D} carta(s) para pagar ${u.name}`,G.p[ME()].hand.filter(x=>x!==u),k.D);if(!disc)return null}return disc}
-async function playAt(u,target){const me=ME();const k=target&&target.base?baseCost(u):u.cost;if(!canAffordK(me,k))return toast('Energia insuficiente.');const disc=await pay(u,k);if(!disc)return;
- const t0=u.c.t;if(playCard(me,u,target,disc,{hidden:B.hide})){B.hide=false;B.sel=null;
+async function playAt(u,target){const me=ME();const k=target&&target.base?baseCost(u):u.cost;if(!canAffordK(me,k))return toast('Energia insuficiente.');const xr=(u.c.t==='Tática'||u.c.t==='Reação')?await askExtra(u,k.R):0;const disc=await pay(u,k);if(!disc)return;
+ const t0=u.c.t;G.xR=xr;const ok=playCard(me,u,target,disc,{hidden:B.hide});G.xR=0;if(ok&&xr&&energyAvail(me)>=xr){payR(me,xr);log(`${G.p[me].name} paga ${xr}R a mais em ${u.name}.`)}if(ok){B.hide=false;B.sel=null;
   const evs=[{kind:'play',ctype:t0,unit:u.uid,board:u.loc==='board'}];if(u.loc==='board'&&isUnit(u))evs.push({kind:'enter',unit:u.uid,to:{r:u.r,c:u.col},from:null});
   askTraps(evs,null);commit();peekHand(u)}}
 function afterMove(u,inv,from){const op=OPP();const after=inv?{defense:u.uid}:null;
@@ -403,11 +438,11 @@ async function act(a,el){const me=ME();const s=B.sel;const u=s&&findU(s.uid);
  if(a==='cancel'){B.sel=null;return render()}
  if(a==='playnow'&&u)return playAt(u,null);
  if(a==='trap'&&u){B.sel={...s,mode:'trap'};return render()}
- if(a==='manual'&&u){const disc=await pay(u,u.cost);if(!disc)return;if(playManual(me,u,disc)){B.sel=null;commit();if(await manualAuto(u))commit();peekHand(u)}return}
+ if(a==='manual'&&u){const xr=await askExtra(u,u.cost.R);const disc=await pay(u,u.cost);if(!disc)return;if(playManual(me,u,disc)){if(xr&&energyAvail(me)>=xr){payR(me,xr);log(`${G.p[me].name} paga ${xr}R a mais em ${u.name}.`)}B.sel=null;commit();if(await manualAuto(u,xr))commit();peekHand(u)}return}
  if(a==='energycard'&&u){let disc=[];if(u.cost.D){disc=await chooseCards(`Descarte ${u.cost.D} carta para jogar ${u.name}`,G.p[me].hand.filter(x=>x!==u),u.cost.D);if(!disc)return}if(energyCard(me,u,disc)){B.sel=null;commit()}return}
  if(a==='basic'){const d=await chooseCards('Descarte 1 carta para ganhar 1 Recurso Básico',G.p[me].hand,1);if(d&&d[0]&&energyBasic(me,d[0])){B.sel=null;commit()}return}
  if(a==='ab'&&u){const ab=abilities(u).find(x=>x.id===el.dataset.ab);if(!ab)return;const A=AB[u.name];let disc;if(ab.id==='ab'&&A&&A.D){disc=await chooseCards(`Descarte ${A.D} carta para usar a habilidade`,G.p[me].hand,A.D);if(!disc)return}
-  if(ab.t){B.sel={type:'ability',uid:u.uid,ab,disc};return render()}useAbility(u,ab.id,null,disc);B.sel=null;commit();return peekHand(u)}
+  if(ab.t){B.sel={type:'ability',uid:u.uid,ab,disc};return render()}useAbility(u,ab.id,null,disc);B.sel=null;commit();if(ab.id==='gen'){const g=genAb(u);const m=g&&g.txt.match(/cause (\d) de dano numa unidade inimiga adjacente/i);if(m){const t=await pickTarget(`${u.name}: unidade inimiga adjacente (${m[1]} de dano)`,orthAdjUnits(u,OPP()).filter(x=>!hiddenFor(x)),false);if(t){const d=dealDamage(null,t,+m[1]);log(`${u.name}: ${d} de dano em ${t.name}.`);checkDeaths();commit()}}}return peekHand(u)}
  if(a==='end')return endMyTurn()}
 async function endMyTurn(){const me=ME();if(!myTurn())return;const ex=handExcess(me);if(ex){const d=await chooseCards(`Limite de mão: descarte ${ex} carta(s)`,G.p[me].hand,ex,{cancel:false});discardCards(me,d)}
  B.sel=null;endTurn();if(!G.over)startTurn(1-me);commit()}
@@ -451,6 +486,9 @@ function leave(){if(B.unsub){B.unsub();B.unsub=null}if(B.rh){try{B.rh.leave()}ca
 document.addEventListener('click',e=>{if(!document.querySelector('#v-partida.on')||!G&&!e.target.closest('#bt'))return;
  if(e.target.closest('#bmodal'))return;
  const tg=e.target.closest('[data-tool]');if(tg){const u=findU(+tg.dataset.uid);if(u)tool(tg.dataset.tool,u);return}
+ const av=e.target.closest('#bt [data-avu]');if(av){e.stopPropagation();const u=findU(+av.dataset.avu);if(u)activateFromIcon(u);return}
+ const ea=e.target.closest('#bt [data-ena]');if(ea){e.stopPropagation();activateEnergy(+ea.dataset.ena);return}
+ const qx=e.target.closest('[data-qx]');if(qx){const u=findU(+qx.dataset.uid);if(u)quickUse(u,+qx.dataset.qx);return}
  const pt=e.target.closest('[data-ptool]');if(pt)return ptool(pt.dataset.ptool);
  const gv=e.target.closest('[data-grave]');if(gv){e.preventDefault();return showGrave(+gv.dataset.grave)}
  const ac=e.target.closest('#bt [data-act]');if(ac)return act(ac.dataset.act,ac);
@@ -463,8 +501,7 @@ document.addEventListener('toggle',e=>{if(e.target.matches&&e.target.matches('#b
 document.addEventListener('change',e=>{if(e.target.id==='hideChk')B.hide=e.target.checked});
 document.addEventListener('mouseover',e=>{if(!G||B.view!=='game')return;const cd=e.target.closest('#bt .bbase [data-uid], #bt .bboard [data-uid], #bt .bhand [data-uid], #bt .docn, #bt .trp');if(!cd)return;const id=+cd.dataset.uid;if(B.sel&&findU(B.sel.uid))return;if(id!==B.hover){B.hover=id;const el=$('#bDet');if(el)el.innerHTML=detailHTML(findU(id))}});
 function enFake(el){const nm=el.dataset.en;const c=CARDS[nm];if(!c)return null;return{uid:-1,name:nm,c,cost:parseCost(c.cost),kw:{},tKw:{},mods:[],owner:+el.dataset.enp,loc:'energy',dmg:0,cnt:0}}
-document.addEventListener('pointerover',e=>{if(!G||B.view!=='game')return;const el=e.target.closest&&e.target.closest('#bt .ec[data-en]');if(!el)return;const f=enFake(el);if(!f)return;if(B.zoomOn&&e.pointerType!=='touch')showZoom(f,e.clientX,e.clientY);if(!(B.sel&&findU(B.sel.uid))){const d=$('#bDet');if(d)d.innerHTML=`<h3 class="nh" style="--nc:${NATCOL[f.c.nat]||'#999'}">${esc(f.name)}</h3><p class="line"><b>Recurso</b> · ${esc(f.c.nat)}</p><p class="txt">${CalShared.kwHtml(f.c.h||'')}</p>`}});
-document.addEventListener('pointerout',e=>{const el=e.target.closest&&e.target.closest('#bt .ec[data-en]');if(el)hideZoom()});
+document.addEventListener('pointerover',e=>{if(!G||B.view!=='game')return;const el=e.target.closest&&e.target.closest('#bt .ec[data-en]');if(!el)return;const f=enFake(el);if(!f)return;if(!(B.sel&&findU(B.sel.uid))){const d=$('#bDet');if(d)d.innerHTML=`<h3 class="nh" style="--nc:${NATCOL[f.c.nat]||'#999'}">${esc(f.name)}</h3><p class="line"><b>Recurso</b> · ${esc(f.c.nat)}</p><p class="txt">${CalShared.kwHtml(f.c.h||'')}</p>`}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&B.view==='game'&&B.sel){B.sel=null;render()}});
 
 
@@ -478,6 +515,7 @@ function zoomHTML(u){
  return`<div class="zc t-${c.t.replace(/\s/g,'')}" style="--nc:${NATCOL[c.nat]||'#999'}">
  <div class="zt"><span class="zn">${esc(c.n)}</span><span class="zcost">${costTxt(u)}</span></div>
  <div class="zty">${esc(c.t)}${c.cl?' · '+esc(c.cl):''}${c.cat?' · '+esc(c.cat):''}</div>
+ ${CalShared.artHTML(c.n,'z')}
  ${kw?`<div class="zkw">${esc(kw)}</div>`:''}
  ${c.h?`<div class="ztx">${CalShared.kwHtml(c.h)}</div>`:''}
  ${u.mods&&u.mods.length?`<div class="zmd">Modificações: ${u.mods.map(m=>esc(m.name)).join(', ')}</div>`:''}
@@ -487,14 +525,16 @@ function zoomBox(){let z=$('#bzoom');if(!z){z=document.createElement('div');z.id
 function placeZoom(x,y){const z=zoomBox();const r=z.getBoundingClientRect();let L=x+18,T=y-r.height/2;if(L+r.width>innerWidth-8)L=x-r.width-18;if(L<8)L=8;T=Math.max(8,Math.min(T,innerHeight-r.height-8));z.style.left=L+'px';z.style.top=T+'px'}
 function showZoom(u,x,y){if(!u)return;const z=zoomBox();z.innerHTML=zoomHTML(u);z.style.display='block';placeZoom(x,y)}
 function hideZoom(){clearTimeout(zt);zt=null;zEl=null;const z=$('#bzoom');if(z)z.style.display='none'}
-function zoomTarget(t){return t.closest&&t.closest('#bt .bc[data-uid], #bmodal .bc[data-uid]')}
-document.addEventListener('pointerover',e=>{if(e.pointerType==='touch'||!B.zoomOn||!G)return;const el=zoomTarget(e.target);if(!el){if(zEl)hideZoom();return}if(el===zEl)return;hideZoom();zEl=el;const x=e.clientX,y=e.clientY;zt=setTimeout(()=>showZoom(findU(+el.dataset.uid),x,y),180)});
+function zoomTarget(t){return t.closest&&t.closest('#bt .bc[data-uid], #bmodal .bc[data-uid], #bt .ec[data-en]')}
+function zU(el){return el.dataset.en?enFake(el):findU(+el.dataset.uid)}
+document.addEventListener('pointerover',e=>{if(e.pointerType==='touch'||!B.zoomOn||!G)return;const el=zoomTarget(e.target);if(!el){if(zEl)hideZoom();return}if(el===zEl)return;hideZoom();zEl=el;const x=e.clientX,y=e.clientY;zt=setTimeout(()=>showZoom(zU(el),x,y),180)});
 document.addEventListener('pointermove',e=>{if(e.pointerType==='touch')return;const z=$('#bzoom');if(z&&z.style.display==='block'){if(!zoomTarget(e.target))hideZoom();else placeZoom(e.clientX,e.clientY)}});
-document.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch'){hideZoom();return}const el=zoomTarget(e.target);if(!el||!G)return;const x=e.clientX,y=e.clientY;zt=setTimeout(()=>{showZoom(findU(+el.dataset.uid),x,y);setTimeout(hideZoom,3500)},450)},true);
+document.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch'){hideZoom();return}const el=zoomTarget(e.target);if(!el||!G)return;const x=e.clientX,y=e.clientY;zt=setTimeout(()=>{showZoom(zU(el),x,y);setTimeout(hideZoom,3500)},450)},true);
 document.addEventListener('pointerup',e=>{if(e.pointerType==='touch')clearTimeout(zt)},true);
 document.addEventListener('scroll',hideZoom,{passive:true});
 document.addEventListener('change',e=>{if(e.target.id==='zoomChk'){B.zoomOn=e.target.checked;lsSet(ZK,B.zoomOn);if(!B.zoomOn)hideZoom()}});
 
 window.__calDebug={commit:()=>commit(),findU,askTraps,peekHand,me:()=>ME(),act,manualAuto,girinoAsk,clickCard,B};
+addEventListener('calamitas-art',()=>{try{if(G)render()}catch(e){}});
 window.CalBattle={show(){if(!window.CalShared||!CalShared.D()){setTimeout(()=>this.show(),300);return}init();if(B.view==='lobby')renderLobby()}};
 }
