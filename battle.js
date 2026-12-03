@@ -156,7 +156,7 @@ function stripHTML(pi,h){const P=G.p[pi],me=pi===ME();const name=B.doc.seats[pi]
  <button class="life ${h.player&&!me?'hla':''}" data-player="${pi}">${P.life}<small>vida</small></button>
  <div class="meta"><div><label>Energia</label>${en}${P.pool?` <span class="pool">+${P.pool}</span>`:''}</div><div><label>Ações</label>${acts}</div>
  <div class="muted">Deck ${P.deck.length} · Mão ${P.hand.length} · <a href="#" data-grave="${pi}">Cemitério ${P.grave.length}</a>${P.docs.length?' · Doutrinas: '+P.docs.map(d=>`<span class="docn" data-uid="${d.uid}">${esc(d.name)}</span>`).join(', '):''}</div></div></div>`}
-function render(){if(B.view!=='game')return;const root=$('#bt');
+function render(){if(B.view!=='game')return;const root=$('#bt');hideZoom();
  if(!B.doc){root.innerHTML='<div class="box">Carregando…</div>';return}
  if(!G){const s0=B.doc.seats[0];root.innerHTML=`<div class="box"><h2>Partida ${esc(B.code)}</h2><p>Aguardando o adversário entrar.</p><p class="code">${esc(B.code)}</p><p>Mande este código para ele. Ele abre esta página, vai em <b>Partida</b>, escolhe o deck e digita o código.</p><p class="muted small">Criada por ${esc(s0?s0.name:'')} com ${esc(s0?s0.deck.nat:'')}.</p><div class="row"><button id="bCopy">Copiar código</button><button id="bBack">Voltar</button></div></div>`;
   $('#bCopy').onclick=async()=>{try{await navigator.clipboard.writeText(B.code);toast('Código copiado')}catch(e){toast('Código: '+B.code)}};$('#bBack').onclick=leave;return}
@@ -168,7 +168,7 @@ function render(){if(B.view!=='game')return;const root=$('#bt');
  <div class="bhand">${spect?'<span class="muted">Espectador: as mãos ficam escondidas.</span>':G.p[me].hand.map(u=>cardHTML(u,h,{hand:true})).join('')||'<span class="muted">mão vazia</span>'}</div>
  <div class="muted small">Mão do adversário: ${G.p[op].hand.length} cartas · Partida ${esc(B.code)}</div></div>
  <aside class="bside"><div class="pane" id="bAct">${actionsHTML()}</div><div class="pane" id="bDet">${detailHTML(findU(B.hover)||findU(B.sel&&B.sel.uid))}</div>
- <div class="pane"><h3>Histórico</h3><ul class="blog">${G.log.slice(-80).reverse().map(l=>`<li class="${/^—/.test(l)?'tn':''}">${esc(l)}</li>`).join('')}</ul><button data-act="copylog">Copiar histórico</button></div></aside></div>`;
+ <div class="pane"><label class="chk small"><input type="checkbox" id="zoomChk" ${B.zoomOn?'checked':''}> Ampliar carta ao passar o mouse (no celular: segure o dedo)</label></div><div class="pane"><h3>Histórico</h3><ul class="blog">${G.log.slice(-80).reverse().map(l=>`<li class="${/^—/.test(l)?'tn':''}">${esc(l)}</li>`).join('')}</ul><button data-act="copylog">Copiar histórico</button></div></aside></div>`;
  maybeModal()}
 function banner(){if(G.over){const w=G.over.winner;return`<div class="ban ${w===ME()?'win':''}">${w===ME()?'Vitória!':ME()<0?esc(G.p[w].name)+' venceu.':'Derrota.'}</div>`}
  if(G.phase==='mull')return`<div class="ban">Troca de cartas inicial (mulligan)…</div>`;
@@ -319,6 +319,34 @@ document.addEventListener('toggle',e=>{if(e.target.matches&&e.target.matches('#b
 document.addEventListener('change',e=>{if(e.target.id==='hideChk')B.hide=e.target.checked});
 document.addEventListener('mouseover',e=>{if(!G||B.view!=='game')return;const cd=e.target.closest('#bt .bbase [data-uid], #bt .bboard [data-uid], #bt .bhand [data-uid], #bt .docn');if(!cd)return;const id=+cd.dataset.uid;if(id!==B.hover){B.hover=id;const el=$('#bDet');if(el)el.innerHTML=detailHTML(findU(id))}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&B.view==='game'&&B.sel){B.sel=null;render()}});
+
+
+/* ---------- carta ampliada ao passar o mouse ---------- */
+const ZK='calamitas.zoom.v1';
+B.zoomOn=lsGet(ZK,true);
+function zoomHTML(u){
+ if(hiddenFor(u))return`<div class="zc back"><span>${u.trap?'Carta virada para baixo':'Carta oculta'}</span></div>`;
+ const c=u.c,isU=(c.t==='Unidade'||c.t==='Construção')&&!u.trap,me=ME();
+ const kw=KWS.filter(([k])=>u.kw[k]||u.tKw[k]).map(([k,l])=>l+(typeof u.kw[k]==='number'&&u.kw[k]?' '+u.kw[k]:'')).join(' · ');
+ return`<div class="zc t-${c.t.replace(/\s/g,'')}" style="--nc:${NATCOL[c.nat]||'#999'}">
+ <div class="zt"><span class="zn">${esc(c.n)}</span><span class="zcost">${costTxt(u)}</span></div>
+ <div class="zty">${esc(c.t)}${c.cl?' · '+esc(c.cl):''}${c.cat?' · '+esc(c.cat):''}</div>
+ ${kw?`<div class="zkw">${esc(kw)}</div>`:''}
+ ${c.h?`<div class="ztx">${CalShared.kwHtml(c.h)}</div>`:''}
+ ${u.mods&&u.mods.length?`<div class="zmd">Modificações: ${u.mods.map(m=>esc(m.name)).join(', ')}</div>`:''}
+ ${isU?`<div class="zst"><b class="a">${atk(u)}</b>${u.dmg?`<span class="zdm">dano ${u.dmg}</span>`:'<span></span>'}<b class="d">${alive(u)?remaining(u):dfn(u)}</b></div>`:''}</div>`}
+let zt=null,zEl=null;
+function zoomBox(){let z=$('#bzoom');if(!z){z=document.createElement('div');z.id='bzoom';document.body.appendChild(z)}return z}
+function placeZoom(x,y){const z=zoomBox();const r=z.getBoundingClientRect();let L=x+18,T=y-r.height/2;if(L+r.width>innerWidth-8)L=x-r.width-18;if(L<8)L=8;T=Math.max(8,Math.min(T,innerHeight-r.height-8));z.style.left=L+'px';z.style.top=T+'px'}
+function showZoom(u,x,y){if(!u)return;const z=zoomBox();z.innerHTML=zoomHTML(u);z.style.display='block';placeZoom(x,y)}
+function hideZoom(){clearTimeout(zt);zt=null;zEl=null;const z=$('#bzoom');if(z)z.style.display='none'}
+function zoomTarget(t){return t.closest&&t.closest('#bt .bc[data-uid], #bmodal .bc[data-uid]')}
+document.addEventListener('pointerover',e=>{if(e.pointerType==='touch'||!B.zoomOn||!G)return;const el=zoomTarget(e.target);if(!el){if(zEl)hideZoom();return}if(el===zEl)return;hideZoom();zEl=el;const x=e.clientX,y=e.clientY;zt=setTimeout(()=>showZoom(findU(+el.dataset.uid),x,y),180)});
+document.addEventListener('pointermove',e=>{if(e.pointerType==='touch')return;const z=$('#bzoom');if(z&&z.style.display==='block'){if(!zoomTarget(e.target))hideZoom();else placeZoom(e.clientX,e.clientY)}});
+document.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch'){hideZoom();return}const el=zoomTarget(e.target);if(!el||!G)return;const x=e.clientX,y=e.clientY;zt=setTimeout(()=>{showZoom(findU(+el.dataset.uid),x,y);setTimeout(hideZoom,3500)},450)},true);
+document.addEventListener('pointerup',e=>{if(e.pointerType==='touch')clearTimeout(zt)},true);
+document.addEventListener('scroll',hideZoom,{passive:true});
+document.addEventListener('change',e=>{if(e.target.id==='zoomChk'){B.zoomOn=e.target.checked;lsSet(ZK,B.zoomOn);if(!B.zoomOn)hideZoom()}});
 
 window.CalBattle={show(){if(!window.CalShared||!CalShared.D()){setTimeout(()=>this.show(),300);return}init();if(B.view==='lobby')renderLobby()}};
 }
