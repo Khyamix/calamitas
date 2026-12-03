@@ -90,7 +90,7 @@ function isSick(u){return isUnit(u)&&u.fresh&&!hasK(u,'antecip')&&!(OPT.noSick&&
 
 // ----- dano e morte -----
 function dealDamage(src,t,n){if(n<=0||!alive(t))return 0;if(src&&t.c.t==='Construção'&&hasCerco(src))n*=2;n-=kwN(t,'escudo');if(t.prevent){const pv=Math.min(t.prevent,n);t.prevent-=pv;n-=pv}if(n<=0)return 0;t.dmg+=n;return n}
-function removeFrom(u){if(u.loc==='board'){G.board[u.r][u.col]=null}else if(u.loc==='base'){const B=G.p[u.owner].base;B.splice(B.indexOf(u),1)}}
+function removeFrom(u){if(u.loc==='trap'){const T=G.traps||[];const i=T.indexOf(u);if(i>=0)T.splice(i,1)}else if(u.loc==='board'){G.board[u.r][u.col]=null}else if(u.loc==='base'){const B=G.p[u.owner].base;B.splice(B.indexOf(u),1)}}
 function destroy(u,killer){removeFrom(u);u.loc='grave';if(u.c.cat!=='Ficha')G.p[u.owner].grave.push(u.name);log(`${u.name} (${G.p[u.owner].name}) foi destruída.`);if(isUnit(u)){G.deathsThisTurn++;onDeath(u,killer)}}
 function checkDeaths(killer){let again=true;while(again){again=false;
  for(const u of[...boardCards(),...G.p[0].base,...G.p[1].base]){if(!u.trap&&dfn(u)<=u.dmg){
@@ -382,11 +382,12 @@ function playManual(p,u,disc){const P=G.p[p];if(!canPlayManual(p,u))return false
  P.actions--;payR(p,k.R);discardCards(p,(disc||[]).slice(0,k.D));P.hand.splice(P.hand.indexOf(u),1);
  if(u.c.t==='Doutrina'){u.loc='doc';P.docs.push(u)}else{P.grave.push(u.name);u.loc='grave'}
  log(`${P.name} joga ${u.name}. Efeito manual: ${u.c.h||'(sem texto)'}`);return true}
-function trapCells(p){const o=[];for(const r of ownRows(p))for(let c=0;c<COLS;c++)if(!G.board[r][c])o.push({r,c});return o}
+// Armadilhas ficam embaixo da casa: não ocupam a casa, unidades entram normalmente. Uma armadilha por casa.
+function trapCells(p){const T=G.traps||[];const o=[];for(const r of ownRows(p))for(let c=0;c<COLS;c++)if(!T.some(t=>!t.base&&t.r===r&&t.col===c))o.push({r,c});return o}
 function canSetTrap(p,u){const P=G.p[p];return !G.over&&G.turn===p&&isTrapCard(u.c)&&P.actions>=1&&canPayCost(p,u)}
 function setTrap(p,u,target,disc){const P=G.p[p];if(!canSetTrap(p,u))return false;const k=u.cost;if(k.D>(disc||[]).length)return false;
  P.actions--;payR(p,k.R);discardCards(p,(disc||[]).slice(0,k.D));P.hand.splice(P.hand.indexOf(u),1);
- u.trap=true;u.hidden=true;u.fresh=false;if(target&&target.base){u.loc='base';P.base.push(u)}else placeOnBoard(u,target.r,target.c);
- log(`${P.name} prepara uma carta virada para baixo${u.loc==='base'?' na base':''}.`);return true}
-function fireTrap(u){if(!u.trap||!alive(u))return false;removeFrom(u);u.loc='grave';u.hidden=false;G.p[u.owner].grave.push(u.name);
- log(`${G.p[u.owner].name} dispara ${u.name}! Efeito manual: ${u.c.h||''}`);return true}
+ u.trap=true;u.hidden=true;u.fresh=false;u.loc='trap';G.traps=G.traps||[];if(target&&target.base){u.base=true}else{u.base=false;u.r=target.r;u.col=target.c}G.traps.push(u);
+ log(`${P.name} prepara uma carta virada para baixo${u.base?' na base':''}.`);return true}
+function fireTrap(u){if(!u.trap||u.loc!=='trap')return false;removeFrom(u);u.loc='grave';u.hidden=false;G.p[u.owner].grave.push(u.name);
+ {const m=(u.c.h||'').match(/Efeito:\s*(.*)$/i);log(`${G.p[u.owner].name} dispara ${u.name}! ${m?'Efeito: '+m[1]:(u.c.h||'')}`)}return true}

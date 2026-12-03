@@ -18,7 +18,7 @@ const CODECH='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 function loadCards(){if(Object.keys(CARDS).length)return;for(const c of D().cards){CARDS[c.n]={n:c.n,cost:c.c,t:c.t,cl:c.cl||'',cat:c.cat||'',a:c.a,d:c.d,h:c.h||'',nat:c.nat};B.baseNames.add(c.n)}}
 
 /* ---------- estado: gravar e ler ---------- */
-function units0(){const o=[];for(const P of G.p)o.push(...P.hand,...P.base,...P.docs);for(const row of G.board)for(const x of row)if(x)o.push(x);return o}
+function units0(){const o=[];for(const P of G.p)o.push(...P.hand,...P.base,...P.docs);for(const row of G.board)for(const x of row)if(x)o.push(x);o.push(...(G.traps||[]));return o}
 function pack(){
  const tok={};for(const n in CARDS)if(!B.baseNames.has(n))tok[n]=CARDS[n];
  const g=JSON.parse(JSON.stringify(G,(k,v)=>{if(k==='c'||k==='onLog'||k.startsWith('__'))return undefined;if(k==='kw'&&v&&typeof v==='object'){const o={};for(const x in v)if(v[x])o[x]=v[x];return o}return v}));
@@ -26,7 +26,9 @@ function pack(){
 function unpack(g){
  g=structuredClone(g);for(const n in (g._tok||{}))if(!CARDS[n])CARDS[n]=g._tok[n];G=g;let mx=g._uid||1;
  for(const u of units0()){u.c=CARDS[u.name]||{n:u.name,cost:'-',t:'Unidade',h:'',nat:'',a:0,d:0};u.kw=Object.assign(kwOf(u.c),u.kw||{});u.mods=u.mods||[];u.buffs=u.buffs||[];u.tKw=u.tKw||{};if(u.uid>=mx)mx=u.uid+1}
- UID=mx;G.onLog=null}
+ UID=mx;G.onLog=null;
+ G.traps=G.traps||[];for(let r=0;r<G.board.length;r++)for(let c=0;c<G.board[r].length;c++){const x=G.board[r][c];if(x&&x.trap){G.board[r][c]=null;x.loc='trap';x.base=false;x.r=r;x.col=c;G.traps.push(x)}}
+ for(const P of G.p){for(const x of [...P.base])if(x.trap){P.base.splice(P.base.indexOf(x),1);x.loc='trap';x.base=true;G.traps.push(x)}}}
 async function commit(){
  B.seq++;const body={...B.doc,seq:B.seq,by:B.uid,g:pack(),status:G.over?'over':'playing',updated:Date.now()};B.doc=body;
  B.wq=body;flush();try{B.rh&&B.rh.emit('tick',{seq:B.seq})}catch(e){}
@@ -118,7 +120,7 @@ async function openGame(code,quiet){
 /* ---------- consultas de interface ---------- */
 const ME=()=>B.me, OPP=()=>1-B.me;
 function findU(uid){if(!G)return null;return units0().find(u=>u.uid===uid)||null}
-function myTurn(){return G&&G.phase==='play'&&!G.over&&G.turn===ME()&&!G.pending}
+function myTurn(){return G&&G.phase==='play'&&!G.over&&G.turn===ME()&&!G.pending&&!G.trapAsk}
 const hiddenFor=u=>u.hidden&&u.owner!==ME();
 function costTxt(u){const k=u.cost;const a=[];if(k.D)a.push(k.D+'D');if(k.R)a.push(k.R+'R');return a.join(' ')||'–'}
 function highlights(){const h={cells:new Set(),uids:new Set(),player:false,base:false,rows:false};const s=B.sel;if(!s||!G||G.over)return h;const me=ME();
@@ -149,6 +151,8 @@ function cardHTML(u,h,o={}){
  return`<div class="${cls.join(' ')}" data-uid="${u.uid}" style="--nc:${NATCOL[c.nat]||'#999'}"><div class="top"><span class="cn">${esc(c.n)}</span><span class="cc">${costTxt(u)}</span></div>
  <div class="ty">${esc(c.t)}${c.cl?' · '+esc(c.cl):''}${u.trap?' · virada':''}</div><div class="bkw">${esc(kw)}</div>${st}
  ${u.dmg?`<i class="dm">${u.dmg}</i>`:''}${sick?'<i class="zz" title="Entrou neste turno">z</i>':''}${u.cnt?`<i class="ct">+${u.cnt}</i>`:''}${u.mods.length?`<i class="md">+${u.mods.length} mod</i>`:''}${u.eggs?`<i class="eg">ovos ${u.eggs}</i>`:''}</div>`}
+function trapBadge(r,c){const t=(G.traps||[]).find(t=>!t.base&&t.r===r&&t.col===c);if(!t)return'';const mine=t.owner===ME();
+ return`<button class="trp ${mine?'mine':''} ${B.sel&&B.sel.uid===t.uid?'sel':''}" data-uid="${t.uid}" title="${mine?esc(t.name):'Carta virada para baixo'}">▼ ${mine?esc(t.name):'virada'}</button>`}
 function stripHTML(pi,h){const P=G.p[pi],me=pi===ME();const name=B.doc.seats[pi]?B.doc.seats[pi].name:P.name;
  const en=P.energy.map(e=>`<span class="pip ${e.tapped?'off':''} ${e.agua?'agua':''}" title="${esc(e.name)}${e.gen>1?' (gera '+e.gen+')':''}">${e.gen}</span>`).join('')||'<span class="muted">sem energia</span>';
  const acts=Array.from({length:5},(_,i)=>`<span class="act ${i<P.actions?'on':''}"></span>`).join('');
@@ -162,8 +166,8 @@ function render(){if(B.view!=='game')return;const root=$('#bt');hideZoom();
   $('#bCopy').onclick=async()=>{try{await navigator.clipboard.writeText(B.code);toast('Código copiado')}catch(e){toast('Código: '+B.code)}};$('#bBack').onclick=leave;return}
  const spect=ME()<0;const me=spect?0:ME(),op=1-me;const h=spect?{cells:new Set(),uids:new Set()}:highlights();
  const rows=me===0?[0,1,2,3]:[3,2,1,0];const lab=['Retaguarda dele','Vanguarda dele','Sua vanguarda','Sua retaguarda'];
- let b='';rows.forEach((r,i)=>{b+=`<div class="rl">${spect?['Retaguarda','Vanguarda','Vanguarda','Retaguarda'][i]:lab[i]}</div>`;for(let c=0;c<COLS;c++){const x=G.board[r][c];const k=r+','+c;b+=`<div class="cell ${i<2?'op':'mine'} ${h.cells.has(k)?'hlm':''} ${h.rows?'hlr':''}" data-cell="${k}">${x?cardHTML(x,h):''}</div>`}});
- const base=pi=>{const P=G.p[pi];const can=pi===me&&h.base;return`<div class="bbase ${can?'hlm':''}" data-base="${pi}"><span class="lbl">Base ${pi===me&&!spect?'(sua)':'dele'}</span>${P.base.map(u=>cardHTML(u,h)).join('')||'<span class="muted">vazia</span>'}</div>`};
+ let b='';rows.forEach((r,i)=>{b+=`<div class="rl">${spect?['Retaguarda','Vanguarda','Vanguarda','Retaguarda'][i]:lab[i]}</div>`;for(let c=0;c<COLS;c++){const x=G.board[r][c];const k=r+','+c;b+=`<div class="cell ${i<2?'op':'mine'} ${h.cells.has(k)?'hlm':''} ${h.rows?'hlr':''}" data-cell="${k}">${x?cardHTML(x,h):''}${trapBadge(r,c)}</div>`}});
+ const base=pi=>{const P=G.p[pi];const can=pi===me&&h.base;return`<div class="bbase ${can?'hlm':''}" data-base="${pi}"><span class="lbl">Base ${pi===me&&!spect?'(sua)':'dele'}</span>${[...P.base,...(G.traps||[]).filter(t=>t.base&&t.owner===pi)].map(u=>cardHTML(u,h)).join('')||'<span class="muted">vazia</span>'}</div>`};
  root.innerHTML=`<div class="bwrap"><div class="bmain">${banner()}${stripHTML(op,h)}${base(op)}<div class="bboard">${b}</div>${base(me)}${stripHTML(me,h)}
  <div class="bhand">${spect?'<span class="muted">Espectador: as mãos ficam escondidas.</span>':G.p[me].hand.map(u=>cardHTML(u,h,{hand:true})).join('')||'<span class="muted">mão vazia</span>'}</div>
  <div class="muted small">Mão do adversário: ${G.p[op].hand.length} cartas · Partida ${esc(B.code)}</div></div>
@@ -172,6 +176,7 @@ function render(){if(B.view!=='game')return;const root=$('#bt');hideZoom();
  maybeModal()}
 function banner(){if(G.over){const w=G.over.winner;return`<div class="ban ${w===ME()?'win':''}">${w===ME()?'Vitória!':ME()<0?esc(G.p[w].name)+' venceu.':'Derrota.'}</div>`}
  if(G.phase==='mull')return`<div class="ban">Troca de cartas inicial (mulligan)…</div>`;
+ if(G.trapAsk)return`<div class="ban">${G.trapAsk.owner===ME()?'Sua armadilha pode disparar: decida na janela.':'O adversário está decidindo se dispara uma armadilha…'}</div>`;
  if(G.pending){const inv=findU(G.pending.inv);return`<div class="ban">${G.pending.by===ME()?'Sua base foi invadida: escolha quem defende.':'Aguardando a Defesa da base do adversário…'}${inv?' ('+esc(hiddenFor(inv)?'unidade oculta':inv.name)+')':''}</div>`}
  return ME()<0?'':`<div class="ban ${myTurn()?'go':''}">${myTurn()?'Sua vez.':'Vez do adversário. Você pode jogar Reações com as ações que guardou.'}</div>`}
 function detailHTML(u){if(!u)return'<p class="muted">Passe o mouse ou toque numa carta para ver o texto e as ferramentas.</p>';
@@ -181,7 +186,7 @@ function detailHTML(u){if(!u)return'<p class="muted">Passe o mouse ou toque numa
  <p class="line">Custo <b>${costTxt(u)}</b>${isU?` · Ataque <b>${atk(u)}</b> · Defesa <b>${dfn(u)}</b>${u.dmg?` · dano ${u.dmg}`:''}`:''}</p>
  ${c.h?`<p class="txt">${CalShared.kwHtml(c.h)}</p>`:''}${u.mods.length?`<p class="muted">Modificações: ${u.mods.map(m=>esc(m.name)).join(', ')}</p>`:''}
  ${kws.length?'<dl class="gl2">'+kws.map(k=>`<dt>${esc(k.k)}</dt><dd>${esc(k.d)}</dd>`).join('')+'</dl>':''}
- ${alive(u)&&ME()>=0&&G.phase==='play'?toolsHTML(u):''}`}
+ ${(alive(u)||u.loc==='trap')&&ME()>=0&&G.phase==='play'?toolsHTML(u):''}`}
 function toolsHTML(u){const own=u.owner===ME();const a=[];
  if(u.trap&&own)a.push(`<button class="pri" data-tool="fire" data-uid="${u.uid}">Disparar (revelar e resolver)</button>`);
  if(!u.trap){a.push(`<div class="tools"><span>Dano</span><button data-tool="dmg+" data-uid="${u.uid}">+1</button><button data-tool="dmg-" data-uid="${u.uid}">−1</button>
@@ -213,6 +218,63 @@ function actionsHTML(){const me=ME();if(me<0)return'<p class="muted">Você está
  <button data-act="leave" class="small">Sair da mesa (a partida continua salva)</button>`;
  return a}
 
+
+/* ---------- gatilhos de Armadilhas (e Reações com Preparar viradas) ---------- */
+function gatilho(t){const m=(t.c.h||'').match(/Gatilho:\s*(.*?)\s*Efeito:/i);return m?m[1].toLowerCase():''}
+function efeito(t){const m=(t.c.h||'').match(/Efeito:\s*(.*)$/i);return m?m[1]:''}
+const near=(t,p)=>!t.base&&p&&Math.abs(t.r-p.r)+Math.abs(t.col-p.c)<=1;
+const rear=o=>o===0?3:0;
+function trapMatches(t,ev){const g=gatilho(t);if(!g)return false;const o=t.owner;
+ if(ev.kind==='move'||ev.kind==='enter'){const u=findU(ev.unit);if(!u||u.owner===o)return false;const to=ev.to,from=ev.from;
+  if(/entra numa casa adjacente|se move para uma casa adjacente a esta/.test(g)&&near(t,to))return true;
+  if(/adjacente a uma unidade (\S+) sua/.test(g)){const nat=g.match(/adjacente a uma unidade (\S+) sua/)[1];if(G.board.flat().some(x=>x&&x.owner===o&&x.c.nat.toLowerCase()===nat&&Math.abs(x.r-to.r)+Math.abs(x.col-to.c)===1))return true}
+  if(ev.kind==='enter'&&/entra no tabuleiro/.test(g))return true;
+  if(ev.kind==='move'){
+   if(/se move\.?$/.test(g))return true;
+   const mine=ownRows(o);const fromIn=from&&mine.includes(from.r);
+   if(/invade a sua retaguarda/.test(g)&&to.r===rear(o)&&!(from&&from.r===rear(o)))return true;
+   if(/invade o seu campo/.test(g)&&mine.includes(to.r)&&!fromIn)return true}
+  return false}
+ if(ev.kind==='play'){const u=findU(ev.unit);if(u&&u.owner===o)return false;
+  if(/joga uma unidade no tabuleiro/.test(g))return ev.ctype==='Unidade'&&ev.board;
+  if(/joga uma unidade/.test(g))return ev.ctype==='Unidade';
+  if(/joga uma modificação/.test(g))return ev.ctype==='Modificação';
+  if(/joga uma construção/.test(g))return ev.ctype==='Construção'||(/recurso/.test(g)&&ev.ctype==='Recurso');
+  if(/joga uma tática ou reação/.test(g))return ev.ctype==='Tática'||ev.ctype==='Reação';
+  return false}
+ if(ev.kind==='attack'){const a=findU(ev.a);if(!a||a.owner===o)return false;const tp=ev.t.player!==undefined,tu=tp?null:findU(ev.t.uid);
+  if(/sem voar/.test(g)&&(a.kw.voar||a.tKw.voar))return false;
+  if(/com voar ataca/.test(g))return !!(a.kw.voar||a.tKw.voar);
+  if(/ataca uma carta na coluna desta/.test(g))return !t.base&&tu&&tu.loc==='board'&&tu.col===t.col;
+  if(/ataca você ou uma carta na sua base/.test(g))return (tp&&ev.t.player===o)||(tu&&tu.loc==='base'&&tu.owner===o);
+  if(/ataca você|causa dano a você|causaria dano a você/.test(g))return tp&&ev.t.player===o;
+  if(/ataca uma construção sua/.test(g))return tu&&tu.owner===o&&tu.c.t==='Construção';
+  const mm=g.match(/ataca uma unidade (\S+) sua/);if(mm)return tu&&tu.owner===o&&tu.c.nat.toLowerCase()===mm[1];
+  if(/^uma unidade inimiga ataca\.?$/.test(g))return (tp&&ev.t.player===o)||(tu&&tu.owner===o);
+  return false}
+ return false}
+function askTraps(evs,after){const asks=[];for(const t of (G.traps||[]))for(const ev of evs)if(t.loc==='trap'&&trapMatches(t,ev)){asks.push({t:t.uid,ev});break}
+ if(!asks.length)return false;const owner=findU(asks[0].t).owner;G.trapAsk={owner,asks,after};log(`${G.p[owner].name} tem armadilha que pode disparar…`);return true}
+function autoEffect(t,ev){const ef=efeito(t);const low=ef.toLowerCase();const out={cancel:false};const u=findU(ev.a||ev.unit);const done=[];
+ if(/o ataque é cancelado|cancele essa carta/.test(low)&&ev.kind==='attack'){out.cancel=true;done.push('ataque cancelado')}
+ if(u&&alive(u)){
+  const md=low.match(/(?:cause|recebe) (\d+) de dano(?: nela| na atacante| na construção)?/);if(md&&!/ao jogador|igual/.test(low.slice(0,low.indexOf(md[0])+md[0].length))){const n=dealDamage(null,u,+md[1]);done.push(`${n} de dano em ${u.name}`)}
+  if(/não pode se mover/.test(low)){u.noMoveUntil=G.turnNo+2;done.push(`${u.name} não se move até o fim da próxima rodada`)}
+  if(/não pode atacar neste turno|nem atacar/.test(low)){u.attacked=true;done.push(`${u.name} não ataca neste turno`)}
+  if(/vire essa unidade/.test(low)){u.tapped=true;done.push(`${u.name} virada`)}
+  if(/devolva-a à mão/.test(low)){bounce(u);done.push('volta para a mão')}
+  else if(/destrua essa unidade/.test(low)||(/destrua-a se não for herói/.test(low)&&!u.c.cat.includes('Herói'))){destroy(u,null);done.push(`${u.name} destruída`)}
+  if(alive(u)&&ev.from&&/volta para a casa de onde (?:saiu|veio)/.test(low)&&!(/se ela sobreviver/.test(low)&&u.dmg>=dfn(u))&&!G.board[ev.from.r][ev.from.c]){G.board[u.r][u.col]=null;placeOnBoard(u,ev.from.r,ev.from.c);done.push(`${u.name} volta para a casa de onde saiu`)}}
+ checkDeaths();checkWin();
+ log(done.length?`Automático: ${done.join('; ')}. Confiram se falta alguma parte do efeito.`:'Efeito manual: apliquem com as ferramentas.');return out}
+function resolveAsk(fireUid){const A=G.trapAsk;if(!A)return;let cancel=false;
+ if(fireUid){const item=A.asks.find(x=>x.t===fireUid);const t=findU(fireUid);if(item&&t){fireTrap(t);cancel=autoEffect(t,item.ev).cancel||cancel}A.asks=A.asks.filter(x=>x.t!==fireUid&&findU(x.t)&&findU(x.t).loc==='trap');A.cancel=A.cancel||cancel;if(A.asks.length&&!G.over)return commit()}
+ const after=A.after;const cancelled=A.cancel;G.trapAsk=null;
+ if(after&&after.defense){const u=findU(after.defense);if(u)setDefense(u)}
+ if(after&&after.attack&&!G.over){const a=findU(after.attack.a);const t=after.attack.t.player!==undefined?{player:after.attack.t.player}:findU(after.attack.t.uid);
+  if(cancelled)log('O ataque foi cancelado.');else if(a&&t&&alive(a)&&(t.player!==undefined||alive(t))&&canAttack(a,t))doAttack(a,t)}
+ commit()}
+
 /* ---------- modais ---------- */
 let modalKey=null;
 function modal(html,key){modalKey=key||null;let m=$('#bmodal');if(!m){m=document.createElement('div');m.id='bmodal';document.body.appendChild(m)}m.innerHTML=`<div class="box">${html}</div>`;m.hidden=false;return m}
@@ -223,6 +285,15 @@ function chooseCards(title,list,n,{min=n,ok='Confirmar',cancel=true,names=false}
   m.onclick=e=>{const pk=e.target.closest('[data-pk]');if(pk){const i=+pk.dataset.pk;chosen.has(i)?chosen.delete(i):chosen.size<n&&chosen.add(i);draw();return}
    if(e.target.closest('[data-mok]')){closeModal();res(list.filter((_,i)=>chosen.has(i)))}if(e.target.closest('[data-mcancel]')){closeModal();res(null)}}};draw()})}
 async function maybeModal(){if(modalKey==='choose')return;const me=ME();if(me<0||!G)return;
+ if(G.trapAsk&&G.trapAsk.owner===me){const A=G.trapAsk;const items=A.asks.map(x=>({x,t:findU(x.t)})).filter(o=>o.t);
+  if(!items.length){resolveAsk(null);return}
+  const evu=findU(A.asks[0].ev.a||A.asks[0].ev.unit);
+  const m=modal(`<h3>Sua armadilha pode disparar</h3><p>${evu?`<b>${esc(hiddenFor(evu)?'Uma unidade oculta':evu.name)}</b> ativou o gatilho.`:'O gatilho aconteceu.'} Quer disparar?</p>
+   ${items.map(o=>`<div class="trq"><div><b>${esc(o.t.name)}</b><p class="small">${CalShared.kwHtml(o.t.c.h||'')}</p></div><button class="pri" data-fire="${o.t.uid}">Disparar</button></div>`).join('')}
+   <p class="small muted">Dano, cancelar ataque, impedir movimento, virar, devolver e destruir são aplicados sozinhos. O resto, apliquem com as ferramentas.</p>
+   <div class="row"><button data-nofire>Não disparar</button></div>`,'trap');
+  m.onclick=e=>{const f=e.target.closest('[data-fire]');if(f){closeModal();resolveAsk(+f.dataset.fire);return}if(e.target.closest('[data-nofire]')){closeModal();log(`${G.p[me].name} não dispara.`);resolveAsk(null)}};return}
+ if(modalKey==='trap'&&!(G.trapAsk&&G.trapAsk.owner===me))closeModal();
  if(G.phase==='mull'&&!G.mull[me]){const other=1-me;const waitFirst=me===1&&!G.mull[0];
   if(waitFirst){if(modalKey!=='wait')modal('<h3>Troca de cartas</h3><p>Aguardando o adversário trocar as cartas dele. Depois é a sua vez.</p>','wait');return}
   if(modalKey==='mull')return;modalKey='mull';
@@ -239,11 +310,18 @@ async function maybeModal(){if(modalKey==='choose')return;const me=ME();if(me<0|
 /* ---------- ações ---------- */
 async function pay(u,k){let disc=[];if(k.D){disc=await chooseCards(`Descarte ${k.D} carta(s) para pagar ${u.name}`,G.p[ME()].hand.filter(x=>x!==u),k.D);if(!disc)return null}return disc}
 async function playAt(u,target){const me=ME();const k=target&&target.base?baseCost(u):u.cost;if(!canAffordK(me,k))return toast('Energia insuficiente.');const disc=await pay(u,k);if(!disc)return;
- if(playCard(me,u,target,disc,{hidden:B.hide})){B.hide=false;B.sel=null;commit()}}
-function afterMove(u,inv){const op=OPP();if(inv&&alive(u)&&G.p[op].base.some(b=>canDefend(b,u))){G.pending={inv:u.uid,by:op};log(`${u.name} invade! ${G.p[op].name} pode defender com a base.`)}commit()}
+ const t0=u.c.t;if(playCard(me,u,target,disc,{hidden:B.hide})){B.hide=false;B.sel=null;
+  const evs=[{kind:'play',ctype:t0,unit:u.uid,board:u.loc==='board'}];if(u.loc==='board'&&isUnit(u))evs.push({kind:'enter',unit:u.uid,to:{r:u.r,c:u.col},from:null});
+  askTraps(evs,null);commit()}}
+function afterMove(u,inv,from){const op=OPP();const after=inv?{defense:u.uid}:null;
+ if(u.loc==='board'&&askTraps([{kind:'move',unit:u.uid,from,to:{r:u.r,c:u.col}}],after))return commit();
+ if(inv)setDefense(u);commit()}
+function setDefense(u){const op=1-u.owner;if(alive(u)&&G.p[op].base.some(b=>canDefend(b,u))){G.pending={inv:u.uid,by:op};log(`${u.name} invade! ${G.p[op].name} pode defender com a base.`)}}
+function tryAttack(a,t){if(askTraps([{kind:'attack',a:a.uid,t:t.player!==undefined?{player:t.player}:{uid:t.uid}}],{attack:{a:a.uid,t:t.player!==undefined?{player:t.player}:{uid:t.uid}}})){B.sel=null;return commit()}doAttack(a,t);if(!alive(a)||a.attacked)B.sel=null;commit()}
 async function clickCard(x){const me=ME();if(me<0||G.over)return;const s=B.sel;const su=s&&findU(s.uid);
+ if(s&&s.mode==='trap'&&x.loc==='board')return clickCell(x.r,x.col);
  if(myTurn()&&su){
-  if(s.type==='unit'&&x.owner!==me&&canAttack(su,x)){doAttack(su,x);if(!alive(su)||su.attacked)B.sel=null;return commit()}
+  if(s.type==='unit'&&x.owner!==me&&canAttack(su,x))return tryAttack(su,x);
   if(s.type==='hand'&&!s.mode){const k=needsTarget(su);if(k&&k!=='place'&&k!=='row'&&validTargets(me,su).includes(x))return playAt(su,x);if(k==='row'&&x.loc==='board')return playAt(su,{row:x.r})}
   if(s.type==='ability'&&abilityTargets(su,s.ab).includes(x)){useAbility(su,s.ab.id,x,s.disc);B.sel=null;return commit()}}
  if(x.owner===me&&x.loc==='hand'){B.sel=s&&s.uid===x.uid?null:{type:'hand',uid:x.uid};B.hide=false;B.hover=x.uid;return render()}
@@ -253,7 +331,7 @@ async function clickCell(r,c){const me=ME();const s=B.sel;const u=s&&findU(s.uid
  if(s.mode==='trap'){if(trapCells(me).some(p=>p.r===r&&p.c===c)){const disc=await pay(u,u.cost);if(!disc)return;if(setTrap(me,u,{r,c},disc)){B.sel=null;commit()}}return}
  if(!myTurn())return;
  if(s.type==='hand'){const k=needsTarget(u);if(k==='place'&&placementCells(me,u).some(p=>p.r===r&&p.c===c)&&canPlay(me,u)&&canAffordFull(me,u))return playAt(u,{r,c});if(k==='row'&&canPlay(me,u))return playAt(u,{row:r})}
- if(s.type==='unit'){const m=moveTargets(u).find(m=>m.r===r&&m.c===c);if(m){const inv=doMove(u,m);afterMove(u,inv)}}}
+ if(s.type==='unit'){const m=moveTargets(u).find(m=>m.r===r&&m.c===c);if(m){const from=u.loc==='board'?{r:u.r,c:u.col}:null;const inv=doMove(u,m);afterMove(u,inv,from)}}}
 async function clickBase(pi){const me=ME();const s=B.sel;const u=s&&findU(s.uid);if(!u||pi!==me)return;
  if(s.mode==='trap'){const disc=await pay(u,u.cost);if(!disc)return;if(setTrap(me,u,{base:true},disc)){B.sel=null;commit()}return}
  if(!myTurn())return;
@@ -311,13 +389,13 @@ document.addEventListener('click',e=>{if(!document.querySelector('#v-partida.on'
  const gv=e.target.closest('[data-grave]');if(gv){e.preventDefault();return showGrave(+gv.dataset.grave)}
  const ac=e.target.closest('#bt [data-act]');if(ac)return act(ac.dataset.act,ac);
  if(!G||B.view!=='game')return;
- const pl=e.target.closest('[data-player]');if(pl){const s=B.sel,u=s&&findU(s.uid);if(u&&s.type==='unit'&&myTurn()){const t={player:+pl.dataset.player};if(canAttack(u,t)){doAttack(u,t);B.sel=null;commit()}}return}
+ const pl=e.target.closest('[data-player]');if(pl){const s=B.sel,u=s&&findU(s.uid);if(u&&s.type==='unit'&&myTurn()){const t={player:+pl.dataset.player};if(canAttack(u,t))tryAttack(u,t)}return}
  const cd=e.target.closest('#bt [data-uid]');if(cd&&!e.target.closest('details')){const x=findU(+cd.dataset.uid);if(x)return clickCard(x)}
  const ce=e.target.closest('[data-cell]');if(ce){const[r,c]=ce.dataset.cell.split(',').map(Number);return clickCell(r,c)}
  const bs=e.target.closest('[data-base]');if(bs)return clickBase(+bs.dataset.base)});
 document.addEventListener('toggle',e=>{if(e.target.matches&&e.target.matches('#bDet details.tl'))B.toolsOpen=e.target.open},true);
 document.addEventListener('change',e=>{if(e.target.id==='hideChk')B.hide=e.target.checked});
-document.addEventListener('mouseover',e=>{if(!G||B.view!=='game')return;const cd=e.target.closest('#bt .bbase [data-uid], #bt .bboard [data-uid], #bt .bhand [data-uid], #bt .docn');if(!cd)return;const id=+cd.dataset.uid;if(id!==B.hover){B.hover=id;const el=$('#bDet');if(el)el.innerHTML=detailHTML(findU(id))}});
+document.addEventListener('mouseover',e=>{if(!G||B.view!=='game')return;const cd=e.target.closest('#bt .bbase [data-uid], #bt .bboard [data-uid], #bt .bhand [data-uid], #bt .docn, #bt .trp');if(!cd)return;const id=+cd.dataset.uid;if(id!==B.hover){B.hover=id;const el=$('#bDet');if(el)el.innerHTML=detailHTML(findU(id))}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&B.view==='game'&&B.sel){B.sel=null;render()}});
 
 
@@ -348,5 +426,6 @@ document.addEventListener('pointerup',e=>{if(e.pointerType==='touch')clearTimeou
 document.addEventListener('scroll',hideZoom,{passive:true});
 document.addEventListener('change',e=>{if(e.target.id==='zoomChk'){B.zoomOn=e.target.checked;lsSet(ZK,B.zoomOn);if(!B.zoomOn)hideZoom()}});
 
+window.__calDebug={commit:()=>commit(),findU,askTraps,me:()=>ME()};
 window.CalBattle={show(){if(!window.CalShared||!CalShared.D()){setTimeout(()=>this.show(),300);return}init();if(B.view==='lobby')renderLobby()}};
 }
