@@ -61,21 +61,21 @@ function atk(u){let a=(u.c.a||0)+u.cnt+u.tA+buffSum(u,'a');for(const m of u.mods
   if(hasDoc(p,'Frenesi Alimentar')&&hasSangue(u))a+=1;
   if(nat==='Peixes'&&hasDoc(p,'Lei do Cardume')&&totalCost(u.c)===0)a+=1;
   if(nat==='Mamíferos'&&hasCons(p,'Totem Força'))a+=1;
-  if(nat==='Mamíferos'&&inPlay(p).some(x=>x.name==='Coração de Leão'&&x!==u))a+=1;
+  if(nat==='Mamíferos'&&orthAdjUnits(u,p).some(x=>x.name==='Coração de Leão'))a+=1;
   if(u.name==='Leoa Soldado')a+=units(p).filter(x=>x.name==='Leoa Soldado'&&x!==u&&x.loc==='board').length;
   if(u.name==='Formiga Soldado')a+=units(p).filter(x=>x.c.cl==='Formicus'&&x!==u&&x.loc==='board').length;
-  if(nat==='Insetos'&&hasDoc(p,'Horda Devastadora'))a+=Math.min(3,units(p).filter(x=>x.c.nat==='Insetos'&&x!==u).length);
+  if(nat==='Insetos'&&hasDoc(p,'Horda Devastadora'))a+=Math.min(2,units(p).filter(x=>x.c.nat==='Insetos'&&x!==u).length);
   if(u.c.cl==='Droide'&&hasCons(p,'Torre Overboost'))a+=1;
-  if(nat!=='Répteis'&&anyDoc('Seca Prolongada'))a-=2;
+  if(nat!=='Répteis'&&anyDoc('Seca Prolongada'))a-=1;
   if(u.name==='Coletor de Ossos')a+=G.deathsThisTurn}
  return Math.max(0,a)}
 function dfn(u){let d=(u.c.d||0)+u.cnt+u.tD+buffSum(u,'d');for(const m of u.mods)d+=m.d||0;
  if(isUnit(u)){const p=u.owner,nat=u.c.nat;
   if(u.kw.aquatico&&hasAgua(p))d+=1;
   if(nat==='Mamíferos'&&hasCons(p,'Totem Proteção'))d+=1;
-  if(nat==='Mamíferos'&&inPlay(p).some(x=>x.name==='Coração de Leão'&&x!==u))d+=1;
+  if(nat==='Mamíferos'&&orthAdjUnits(u,p).some(x=>x.name==='Coração de Leão'))d+=1;
   if(u.name==='Leoa Soldado')d+=units(p).filter(x=>x.name==='Leoa Soldado'&&x!==u&&x.loc==='board').length;
-  if(nat==='Répteis'&&hasDoc(p,'Bênção dos Tartus'))d+=2;
+  if(nat==='Répteis'&&hasDoc(p,'Bênção dos Tartus'))d+=1;
   if((u.c.cl==='Gastrus'||u.c.cl==='Bivalvus')&&hasDoc(p,'Hierarquia dos Oito')&&units(p).some(x=>x.c.cl==='Cefalus'))d+=2;
   if(nat==='Mutantes'&&totalCost(u.c)>0&&parseCost(u.c.cost).R>0&&G.p[p].energy.some(e=>e.name==='Veio de Urânio'))d+=1}
  return d}
@@ -226,11 +226,11 @@ function tutor(p,f,label){const P=G.p[p];const i=P.deck.findIndex(n=>f(CARDS[n])
 function discardChoice(p,n,filter){const P=G.p[p];const xs=P.hand.filter(filter||(()=>true)).sort((a,b)=>totalCost(a.c)-totalCost(b.c)).slice(0,n);discardCards(p,xs);if(xs.length)log(`${P.name} descarta ${xs.length} carta(s).`)}
 function wipe(f){for(const u of[...boardCards(),...G.p[0].base,...G.p[1].base])if(f(u))destroy(u,null)}
 function bounce(t){removeFrom(t);const n=mk(t.name,t.owner);n.loc='hand';G.p[t.owner].hand.push(n);log(`${t.name} volta para a mão.`)}
-const MODS={'Garra de Aço':{a:1,kw:{cerco:true}},'Essas Botas!':{a:2,kw:{atropelar:true}},'Exoesqueleto Reforçado':{d:2},'Asas Majestosas':{kw:{voar:true},draw:1},
- 'Garras de Metal Afiadas':{a:2},'Lança Hakzam':{a:3,d:2},'Escudo de Plasma':{d:2},'Roupa de Batalha':{a:3,d:3,cond:u=>u.c.cl==='Humanos'},
+const MODS={'Garra de Aço':{a:1,kw:{cerco:true}},'Essas Botas!':{a:2,kw:{atropelar:true}},'Exoesqueleto Reforçado':{d:1},'Escamas de Pedra':{d:1,cond:u=>u.c.nat==='Répteis'},'Asas Majestosas':{kw:{voar:true},draw:1},
+ 'Garras de Metal Afiadas':{a:2},'Lança Hakzam':{a:3,d:2},'Escudo de Plasma':{d:1},'Roupa de Batalha':{a:2,d:2,cond:u=>u.c.cl==='Humanos'},
  'Rifle de Precisão HkXTZ':{a:1,d:-1,kw:{sniper:true}},'Rifle de Longo Alcance':{a:1,kw:{longo:true}},'Implante de Velocidade':{kw:{antecip:true}},'Asas Mecânicas':{kw:{voar:true}},
  'Impulso de Força':{a:2},'Impulso de Defesa':{d:2},'Impulso de Velocidade':{kw:{inic:true}},'Pernas Robustas':{kw:{atropelar:true}},'Membros Elásticos':{kw:{alcance:1}},'Megamutação':{a:2,d:2},
- 'Adaga Envenenada':{kw:{veneno:1}},'Concha Implantada':{d:0,kw:{escudo:1},cond:u=>u.c.nat==='Moluscos'},'Coroa de Tentáculos':{kw:{multi:true}},'Armadura de Concha':{d:2},'Pulmão Adaptado':{a:1,d:1}};
+ 'Adaga Envenenada':{kw:{veneno:1}},'Concha Implantada':{d:0,kw:{escudo:1},cond:u=>u.c.nat==='Moluscos'},'Coroa de Tentáculos':{kw:{multi:true}},'Armadura de Concha':{d:1},'Pulmão Adaptado':{a:1,d:1}};
 const FX={
  'Arrastão':{t:'row',play:(p,u,t)=>{for(const x of boardCards(1-p).filter(x=>x.r===t.row&&isUnit(x)))dealDamage(u,x,1)}},
  'Descarga Elétrica':{t:'enemyUnit',play:(p,u,t)=>{dealDamage(null,t,3);if(units(p).some(x=>x.c.cl==='Gymnotus'))for(const x of orthAdjUnits(t,1-p))dealDamage(null,x,1)}},
@@ -240,7 +240,7 @@ const FX={
  'Carga de Pinças':{play:p=>{for(const x of units(p))if(x.c.nat==='Crustáceos')x.tA+=2}},
  'Muda Coletiva':{play:p=>{for(const x of units(p))if(x.c.nat==='Crustáceos'){x.dmg=0;x.cnt++;x.attacked=true}}},
  'Círculo de Cura':{play:p=>{for(const x of units(p))x.dmg=Math.max(0,x.dmg-2)}},
- 'Bênção da Natureza':{play:p=>{const n=Math.min(3,units(p).filter(x=>x.c.nat==='Mamíferos').length);for(const x of units(p))if(x.loc==='board'){x.tA+=n;x.tD+=n}}},
+ 'Bênção da Natureza':{play:p=>{const n=units(p).filter(x=>x.c.nat==='Mamíferos').length>=4?2:1;for(const x of units(p))if(x.loc==='board'&&x.c.nat==='Mamíferos'){x.tA+=n;x.tD+=n}}},
  'Feromônio de Ataque':{play:p=>{const cl={};for(const x of units(p))if(x.c.cl)cl[x.c.cl]=(cl[x.c.cl]||0)+1;const best=Object.entries(cl).sort((a,b)=>b[1]-a[1])[0];if(best)for(const x of units(p))if(x.c.cl===best[0])x.buffs.push({a:2,exp:G.turnNo+1})}},
  'Feromônio de Agregação':{play:p=>{const x=tutor(p,c=>c.nat==='Insetos'&&c.t==='Unidade','uma unidade Inseto');if(x&&x.c.cl)tutor(p,c=>c.nat==='Insetos'&&c.t==='Unidade'&&c.cl===x.c.cl,'outra')}},
  'Convocar Colmeia':{play:p=>{const P=G.p[p];for(let i=0;i<5&&P.deck.length;i++){const n=P.deck.pop();if(CARDS[n].t==='Unidade'&&CARDS[n].nat==='Insetos'){const x=mk(n,p);x.loc='hand';P.hand.push(x)}else P.grave.push(n)}log('Convocar Colmeia revela 5 cartas.')}},
@@ -256,7 +256,7 @@ const FX={
  'Nova Tecnologia Disponível':{play:p=>{drawN(p,2);discardChoice(p,1)}},
  'Vantagem Tática':{play:p=>{for(const x of ownT(p,x=>x.loc==='board').sort((a,b)=>atk(b)-atk(a)).slice(0,2))x.buffs.push({a:1,d:1,exp:G.turnNo+1})}},
  'Canhão de Íons':{t:'enemyAny',play:(p,u,t)=>{dealDamage({kw:{cerco:true},mods:[],tKw:{},c:{}},t,8)}},
- 'Raios Gama':{t:'ownUnit',f:x=>x.c.nat==='Mutantes',play:(p,u,t)=>t.buffs.push({a:4,d:2,exp:G.turnNo+1})},
+ 'Raios Gama':{t:'ownUnit',f:x=>x.c.nat==='Mutantes',play:(p,u,t)=>t.buffs.push({a:3,d:1,exp:G.turnNo})},
  'Mutação Seletiva':{play:p=>tutor(p,c=>c.t==='Modificação'&&/muta/i.test(c.cat||''),'uma Mutação')},
  'N.U.K.E.':{play:p=>wipe(x=>isUnit(x)||x.c.t==='Construção')},
  'Eclipse Lunar':{play:p=>{G.p[p].pool+=2}},
