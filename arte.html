@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Calamitas · Preparar artes</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Barlow+Semi+Condensed:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e8eef0,#0c1a22);--panel:light-dark(#fff,#13262f);--panel2:light-dark(#f3f6f7,#0f2029);--ink:light-dark(#14232b,#e6eef0);--muted:light-dark(#5b6b72,#8fa3ab);--line:light-dark(#c5d0d4,#24404c);--bad:#e5484d;--ok:#2fbf71;--warn:#d9902f;--pri:#1d6f8f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 'Barlow Semi Condensed',system-ui,sans-serif}
+h1,h2,h3{font-family:Oswald,sans-serif;font-weight:500;margin:0 0 8px}
+header{display:flex;align-items:center;gap:16px;padding:14px 20px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+header h1{font-size:24px;margin:0}header a{color:var(--pri);font-weight:600}
+main{max-width:1200px;margin:0 auto;padding:16px;display:grid;gap:14px}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+button{font:inherit;font-weight:600;min-height:38px;padding:6px 12px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:inherit;cursor:pointer}
+button.pri{background:var(--pri);border-color:var(--pri);color:#fff}button:disabled{opacity:.45;cursor:default}
+input,select{font:inherit;font-size:16px;min-height:38px;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);color:inherit;width:100%}
+.muted{color:var(--muted)}.small{font-size:13px}
+#drop{border:2px dashed var(--line);border-radius:12px;padding:28px;text-align:center;cursor:pointer;background:var(--panel2)}
+#drop.over{border-color:var(--pri);background:color-mix(in srgb,var(--pri) 10%,var(--panel2))}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.list{display:grid;gap:12px}
+.item{display:grid;grid-template-columns:240px 1fr;gap:14px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px}
+.item.bad{border-color:var(--bad)}.item.warn{border-color:var(--warn)}.item.ok{border-color:var(--ok)}
+.item canvas{width:240px;height:180px;border-radius:8px;background:#000;display:block}
+.item .f{display:grid;gap:8px;align-content:start}
+.st{font-size:13px;font-weight:600}.st.bad{color:var(--bad)}.st.warn{color:var(--warn)}.st.ok{color:var(--ok)}
+.orig{font-size:12px;color:var(--muted);word-break:break-all}
+.nat{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
+.nat div{background:var(--panel2);border-radius:8px;padding:6px 8px;font-size:13px}
+.bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin-top:3px}.bar i{display:block;height:100%;background:var(--ok)}
+@media(max-width:640px){.item{grid-template-columns:1fr}.item canvas{width:100%;height:auto;aspect-ratio:4/3}}
+</style>
+</head>
+<body>
+<header><h1>Calamitas · Preparar artes</h1><a href="./">Voltar ao site</a><span class="muted small" id="status">Carregando lista de cartas…</span></header>
+<main>
+<div class="box">
+ <h2>Como usar</h2>
+ <ol class="small" style="margin:0;padding-left:20px">
+  <li>Arraste as imagens geradas (PNG, JPG ou WebP) para a área abaixo, quantas quiser.</li>
+  <li>Para cada imagem, escolha a carta. Se o nome do arquivo já for o nome da carta, ela vem preenchida.</li>
+  <li>Ajuste o recorte com a barra, se a criatura ficar cortada. A imagem sai em 4:3, 600×450.</li>
+  <li>Clique em <b>Baixar zip</b>. Dentro dele vem a pasta <code>art</code> com as imagens e o <code>index.json</code> já somado às artes que o site tem.</li>
+  <li>No GitHub, abra a pasta <code>art</code>, clique em <i>Add file › Upload files</i>, arraste o conteúdo da pasta <code>art</code> do zip e confirme.</li>
+ </ol>
+</div>
+<div id="drop" class="box"><b>Arraste as imagens aqui</b><br><span class="muted small">ou clique para escolher</span><input type="file" id="file" accept="image/*" multiple hidden></div>
+<div class="list" id="list"></div>
+<div class="box row" style="justify-content:space-between">
+ <span id="sum" class="small muted">Nenhuma imagem ainda.</span>
+ <span class="row"><button id="clear">Limpar tudo</button><button class="pri" id="dl" disabled>Baixar zip</button></span>
+</div>
+<div class="box"><h3>Artes por nação</h3><div class="nat" id="nat"></div><p class="small muted" style="margin:8px 0 0">Conta as artes do site mais as desta sessão.</p></div>
+</main>
+<datalist id="cards"></datalist>
+<script>
+const W=600,H=450,Q=0.84;
+const $=s=>document.querySelector(s);
+const slug=n=>String(n).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+let CARDS=[],BY={},EXIST=new Set(),items=[],uid=0;
+function label(c){return `${c.n} — ${c.nat}${c.t==='Líder'?' (Líder)':''}`}
+async function init(){
+ try{const d=await (await fetch('data.json',{cache:'no-cache'})).json();
+  const seen=new Set();
+  for(const c of d.cards){const s=slug(c.n);if(seen.has(s))continue;seen.add(s);CARDS.push({n:c.n,nat:c.nat,t:c.t,s})}
+  for(const l of d.leaders||[]){const s=slug(l.n);if(seen.has(s))continue;seen.add(s);CARDS.push({n:l.n,nat:l.nat,t:'Líder',s})}
+  CARDS.sort((a,b)=>a.n.localeCompare(b.n,'pt'));
+  for(const c of CARDS){BY[label(c)]=c;BY[c.s]=c;BY[c.n.toLowerCase()]=c}
+  $('#cards').innerHTML=CARDS.map(c=>`<option value="${esc(label(c))}">`).join('');
+ }catch(e){$('#status').textContent='Não consegui ler data.json. Abra esta página pelo site (github.io).';return}
+ try{const r=await fetch('art/index.json',{cache:'no-cache'});if(r.ok)EXIST=new Set(await r.json())}catch(e){}
+ $('#status').textContent=`${CARDS.length} cartas · ${EXIST.size} artes já no site`;renderNat()}
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function guess(fname){const base=fname.replace(/\.[^.]+$/,'');const s=slug(base);if(BY[s])return BY[s];
+ const s2=s.replace(/-(v\d+|\d+|copy|copia|final|novo|nova)$/,'');if(BY[s2])return BY[s2];return null}
+function addFiles(files){for(const f of files){if(!f.type.startsWith('image/'))continue;
+ const it={id:++uid,file:f,img:null,card:guess(f.name),pos:.5};items.push(it);
+ const url=URL.createObjectURL(f);const im=new Image();im.onload=()=>{it.img=im;draw(it)};im.src=url}
+ render()}
+function cropRect(it){const iw=it.img.naturalWidth,ih=it.img.naturalHeight;
+ if(iw/ih>W/H){const cw=ih*W/H;return{sx:(iw-cw)*it.pos,sy:0,sw:cw,sh:ih,axis:'x'}}
+ const ch=iw*H/W;return{sx:0,sy:(ih-ch)*it.pos,sw:iw,sh:ch,axis:'y'}}
+function draw(it){const cv=document.getElementById('cv'+it.id);if(!cv||!it.img)return;cv.width=W;cv.height=H;
+ const r=cropRect(it);const g=cv.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(it.img,r.sx,r.sy,r.sw,r.sh,0,0,W,H);
+ const sl=document.getElementById('sl'+it.id);if(sl){const lab=document.getElementById('sll'+it.id);lab.textContent=r.axis==='x'?'Recorte (esquerda ↔ direita)':'Recorte (cima ↕ baixo)'}}
+function stateOf(it){if(!it.card)return['bad','Escolha a carta.'];
+ const dup=items.filter(x=>x.card&&x.card.s===it.card.s).length>1;if(dup)return['bad','Outra imagem desta sessão já usa esta carta.'];
+ if(EXIST.has(it.card.s))return['warn',`Vai substituir a arte que já existe (${it.card.s}.jpg).`];
+ return['ok',`Arquivo: ${it.card.s}.jpg`]}
+function render(){const L=$('#list');
+ L.innerHTML=items.map(it=>`<div class="item" id="it${it.id}"><canvas id="cv${it.id}"></canvas><div class="f">
+  <div class="orig">${esc(it.file.name)}</div>
+  <label class="small">Carta<input list="cards" data-card="${it.id}" value="${it.card?esc(label(it.card)):''}" placeholder="Digite parte do nome…"></label>
+  <label class="small"><span id="sll${it.id}">Recorte</span><input type="range" min="0" max="1" step="0.01" value="${it.pos}" data-pos="${it.id}" id="sl${it.id}"></label>
+  <div class="st" id="st${it.id}"></div>
+  <div><button data-rm="${it.id}">Remover</button></div></div></div>`).join('');
+ items.forEach(draw);refresh()}
+function refresh(){let ok=0;for(const it of items){const[c,t]=stateOf(it);const el=document.getElementById('it'+it.id);if(!el)continue;el.className='item '+c;const st=document.getElementById('st'+it.id);st.className='st '+c;st.textContent=t;if(c!=='bad')ok++}
+ const bad=items.length-ok;$('#dl').disabled=!items.length||bad>0;
+ $('#sum').textContent=items.length?`${items.length} imagem(ns) · ${ok} pronta(s)${bad?` · ${bad} com problema`:''}`:'Nenhuma imagem ainda.';renderNat()}
+function renderNat(){if(!CARDS.length)return;const all=new Set([...EXIST,...items.filter(i=>i.card).map(i=>i.card.s)]);const by={};
+ for(const c of CARDS){const n=by[c.nat]||(by[c.nat]={t:0,a:0});n.t++;if(all.has(c.s))n.a++}
+ $('#nat').innerHTML=Object.entries(by).sort((a,b)=>a[0].localeCompare(b[0],'pt')).map(([k,v])=>`<div><b>${esc(k)}</b> ${v.a}/${v.t}<div class="bar"><i style="width:${Math.round(100*v.a/v.t)}%"></i></div></div>`).join('')}
+document.addEventListener('input',e=>{const t=e.target;
+ if(t.dataset.card){const it=items.find(x=>x.id==t.dataset.card);const v=t.value.trim();it.card=BY[v]||BY[v.toLowerCase()]||BY[slug(v)]||null;refresh()}
+ if(t.dataset.pos){const it=items.find(x=>x.id==t.dataset.pos);it.pos=+t.value;draw(it)}});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(b){items=items.filter(x=>x.id!=b.dataset.rm);render()}});
+const drop=$('#drop');drop.onclick=()=>$('#file').click();$('#file').onchange=e=>{addFiles(e.target.files);e.target.value=''};
+['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('over')}));
+['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('over')}));
+drop.addEventListener('drop',e=>addFiles(e.dataTransfer.files));
+$('#clear').onclick=()=>{items=[];render()};
+$('#dl').onclick=async()=>{const btn=$('#dl');btn.disabled=true;btn.textContent='Gerando…';
+ try{const zip=new JSZip();const dir=zip.folder('art');const names=new Set(EXIST);
+  for(const it of items){if(!it.img||!it.card)continue;const cv=document.createElement('canvas');cv.width=W;cv.height=H;const r=cropRect(it);
+   const g=cv.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(it.img,r.sx,r.sy,r.sw,r.sh,0,0,W,H);
+   const blob=await new Promise(res=>cv.toBlob(res,'image/jpeg',Q));dir.file(it.card.s+'.jpg',blob);names.add(it.card.s)}
+  dir.file('index.json',JSON.stringify([...names].sort()));
+  const out=await zip.generateAsync({type:'blob'});const a=document.createElement('a');a.href=URL.createObjectURL(out);
+  const d=new Date();a.download=`calamitas-artes-${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}.zip`;a.click();
+  btn.textContent='Baixar zip'}catch(e){alert('Não consegui gerar o zip: '+e.message);btn.textContent='Baixar zip'}
+ refresh()};
+init();
+</script>
+</body>
+</html>
