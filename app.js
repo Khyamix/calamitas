@@ -234,7 +234,7 @@ function route(){
   D=R.prepare(raw); STARTERS=st;
  }catch(e){document.querySelector('main').innerHTML='<div class="empty">Não consegui carregar as cartas. Recarregue a página.</div>';return;}
  const dr=lsGet(LSD); if(dr&&dr.deck&&dr.deck.nat){S.cur=dr.deck;R.migrate(D,S.cur);S.curId=dr.id||null;S.dirty=!!dr.dirty;}
- window.CalShared={D:()=>D,decks:()=>S.decks,toast,esc,kwHtml,costHtml,artHTML,artSlug};
+ window.CalShared={D:()=>D,decks:()=>S.decks,toast,esc,kwHtml,costHtml,artHTML,artSlug,artHas:n=>ART.has(artSlug(n))};
  bind(); route(); renderAll(); initStore();
 })();
 }

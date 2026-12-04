@@ -154,8 +154,9 @@ function cardHTML(u,h,o={}){
  if(o.hand&&myTurn()&&(canPlay(me,u)||canSetTrap(me,u)||(u.c.t==='Recurso'&&!G.p[me].energyPlayed)))cls.push('ok');
  if(o.hand&&!myTurn()&&G.phase==='play'&&u.c.t==='Reação'&&canPlayManual(me,u))cls.push('ok');
  const sick=alive(u)&&!u.trap&&isSick(u);let actI='';if(alive(u)&&!u.trap&&u.loc!=='hand'&&hasActivation(u)){const can=u.owner===me&&(myTurn()&&abilities(u).length>0||canQuick(u)&&quickAbs(u).some(q=>q.R<=energyAvail(me)));actI=`<i class="av ${can?'on':''}" ${u.owner===me?`data-avu="${u.uid}"`:''} title="${can?'Clique para ativar':'Tem habilidade de Ativar'}">⚡</i>`}
+ const wa=B.artOn&&!u.trap&&!u.hidden&&CalShared.artHas(c.n);if(wa)cls.push('wart');
  const st=isU&&!u.trap?`<div class="bst"><b class="a">${atk(u)}</b><b class="d">${alive(u)?remaining(u):dfn(u)}</b></div>`:'';
- return`<div class="${cls.join(' ')}" data-uid="${u.uid}" style="--nc:${NATCOL[c.nat]||'#999'}"><div class="top"><span class="cn">${esc(c.n)}</span><span class="cc">${costTxt(u)}</span></div>
+ return`<div class="${cls.join(' ')}" data-uid="${u.uid}" style="--nc:${NATCOL[c.nat]||'#999'}">${wa?`<img class="bart" src="art/${CalShared.artSlug(c.n)}.jpg" alt="" loading="lazy" onerror="this.parentNode.classList.remove('wart');this.remove()">`:''}<div class="top"><span class="cn">${esc(c.n)}</span><span class="cc">${costTxt(u)}</span></div>
  <div class="ty">${esc(c.t)}${c.cl?' · '+esc(c.cl):''}${u.trap?' · virada':''}</div><div class="bkw">${esc(kw)}</div>${st}
  ${u.dmg?`<i class="dm">${u.dmg}</i>`:''}${sick?'<i class="zz" title="Enjoo: entrou neste turno, ainda não ataca nem ativa">💤</i>':''}${actI}${u.cnt||u.pA||u.pD?`<i class="ct" title="Marcadores permanentes">${u.cnt?'+'+u.cnt+'/+'+u.cnt:''}${u.pA?' +'+u.pA+'/+0':''}${u.pD?' +0/+'+u.pD:''}</i>`:''}${u.mods.length?`<i class="md">+${u.mods.length} mod</i>`:''}${u.eggs?`<i class="eg">ovos ${u.eggs}</i>`:''}</div>`}
 function trapBadge(r,c){const t=(G.traps||[]).find(t=>!t.base&&t.r===r&&t.col===c);if(!t)return'';const mine=t.owner===ME();
@@ -180,7 +181,7 @@ function render(){if(B.view!=='game')return;const root=$('#bt');hideZoom();
  <div class="bhand">${spect?'<span class="muted">Espectador: as mãos ficam escondidas.</span>':G.p[me].hand.map(u=>cardHTML(u,h,{hand:true})).join('')||'<span class="muted">mão vazia</span>'}</div>
  <div class="muted small">Mão do adversário: ${G.p[op].hand.length} cartas · Partida ${esc(B.code)}</div></div>
  <aside class="bside"><div class="pane" id="bAct">${actionsHTML()}</div><div class="pane" id="bDet">${detailHTML(findU(B.sel&&B.sel.uid)||findU(B.hover))}</div>
- <div class="pane"><label class="chk small"><input type="checkbox" id="zoomChk" ${B.zoomOn?'checked':''}> Ampliar carta ao passar o mouse (no celular: segure o dedo)</label></div><div class="pane"><h3>Histórico</h3><ul class="blog">${G.log.slice(-80).reverse().map(l=>`<li class="${/^—/.test(l)?'tn':''}">${esc(l)}</li>`).join('')}</ul><button data-act="copylog">Copiar histórico</button></div></aside></div>`;
+ <div class="pane"><label class="chk small"><input type="checkbox" id="zoomChk" ${B.zoomOn?'checked':''}> Ampliar carta ao passar o mouse (no celular: segure o dedo)</label><label class="chk small"><input type="checkbox" id="artChk" ${B.artOn?'checked':''}> Mostrar a arte nas cartas (casas maiores)</label></div><div class="pane"><h3>Histórico</h3><ul class="blog">${G.log.slice(-80).reverse().map(l=>`<li class="${/^—/.test(l)?'tn':''}">${esc(l)}</li>`).join('')}</ul><button data-act="copylog">Copiar histórico</button></div></aside></div>`;
  maybeModal()}
 function banner(){if(G.over){const w=G.over.winner;return`<div class="ban ${w===ME()?'win':''}">${w===ME()?'Vitória!':ME()<0?esc(G.p[w].name)+' venceu.':'Derrota.'}</div>`}
  if(G.phase==='mull')return`<div class="ban">Troca de cartas inicial (mulligan)…</div>`;
@@ -517,6 +518,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&B.view==='game'&&B.
 /* ---------- carta ampliada ao passar o mouse ---------- */
 const ZK='calamitas.zoom.v1';
 B.zoomOn=lsGet(ZK,true);
+const AK='calamitas.cardart.v1';B.artOn=lsGet(AK,true);document.documentElement.classList.toggle('arton',B.artOn);
 function zoomHTML(u){
  if(hiddenFor(u))return`<div class="zc back"><span>${u.trap?'Carta virada para baixo':'Carta oculta'}</span></div>`;
  const c=u.c,isU=(c.t==='Unidade'||c.t==='Construção')&&!u.trap,me=ME();
@@ -541,7 +543,8 @@ document.addEventListener('pointermove',e=>{if(e.pointerType==='touch')return;co
 document.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch'){hideZoom();return}const el=zoomTarget(e.target);if(!el||!G)return;const x=e.clientX,y=e.clientY;zt=setTimeout(()=>{showZoom(zU(el),x,y);setTimeout(hideZoom,3500)},450)},true);
 document.addEventListener('pointerup',e=>{if(e.pointerType==='touch')clearTimeout(zt)},true);
 document.addEventListener('scroll',hideZoom,{passive:true});
-document.addEventListener('change',e=>{if(e.target.id==='zoomChk'){B.zoomOn=e.target.checked;lsSet(ZK,B.zoomOn);if(!B.zoomOn)hideZoom()}});
+document.addEventListener('change',e=>{if(e.target.id==='zoomChk'){B.zoomOn=e.target.checked;lsSet(ZK,B.zoomOn);if(!B.zoomOn)hideZoom()}
+ if(e.target.id==='artChk'){B.artOn=e.target.checked;lsSet(AK,B.artOn);document.documentElement.classList.toggle('arton',B.artOn);if(G)render()}});
 
 window.__calDebug={commit:()=>commit(),findU,askTraps,peekHand,me:()=>ME(),act,manualAuto,girinoAsk,clickCard,B};
 addEventListener('calamitas-art',()=>{try{if(G)render()}catch(e){}});

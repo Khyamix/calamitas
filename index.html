@@ -158,6 +158,18 @@ dialog h3{margin-bottom:8px}.natgrid{display:grid;grid-template-columns:repeat(a
 img.art{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px;background:#ddd}img.art.g{aspect-ratio:16/9;margin:4px 0}img.art.t{max-width:260px;margin-bottom:6px}img.art.z{border-radius:10px}img.art.d{margin-bottom:8px}
 .qx{display:grid;gap:6px;margin:8px 0}.qx button{text-align:left}
 .ec{position:relative}.ec .av{position:absolute;right:4px;top:50%;transform:translateY(-50%);font-size:12px;font-style:normal;width:20px;height:20px;line-height:20px;text-align:center;border-radius:50%;background:#e8e4da;opacity:.75}.ec .av.on{background:#ffd34d;opacity:1;box-shadow:0 0 0 2px #b8860b;cursor:pointer}.bc .av.on{cursor:pointer}
+/* arte nas cartas */
+.arton .cell{min-height:150px}.arton .bc{min-height:138px}
+.arton .bbase .bc,.arton .bhand .bc,.arton .pick .bc,.arton .docz .bc{width:132px;min-height:152px}
+.bc.wart{background:#111;color:#fff;border-color:rgba(255,255,255,.35)}
+.bc.wart .bart{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0;pointer-events:none}
+.bc.wart::after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(to bottom,rgba(0,0,0,.82) 0,rgba(0,0,0,.45) 26%,rgba(0,0,0,0) 46%,rgba(0,0,0,0) 66%,rgba(0,0,0,.55) 100%)}
+.bc.wart .top,.bc.wart .ty,.bc.wart .bkw{position:relative;z-index:2}
+.bc.wart .bst,.bc.wart .dm,.bc.wart .zz,.bc.wart .av,.bc.wart .ct,.bc.wart .md,.bc.wart .eg{z-index:3}
+.bc.wart .cn{color:#fff;text-shadow:0 1px 2px #000}.bc.wart .cc,.bc.wart .ty{color:#dfe7ea;text-shadow:0 1px 2px #000}.bc.wart .bkw{color:#9fe0ff;text-shadow:0 1px 2px #000}
+.bc.wart.foe{box-shadow:inset 0 0 0 3px rgba(229,72,77,.75)}.bc.wart.foe.sel{box-shadow:0 0 0 3px var(--own)}
+.bc.wart .ct{background:rgba(0,0,0,.6);border-radius:6px;padding:0 4px}.bc.wart .md{color:#c9b8ff}
+@media(max-width:900px){.arton .cell{min-height:96px}.arton .bc{min-height:86px}.arton .bbase .bc,.arton .bhand .bc{width:104px;min-height:120px}}
 </style></head><body>
 <header>
  <h1>Calamitas <span>Online · 0.5</span></h1>
