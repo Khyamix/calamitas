@@ -76,12 +76,19 @@ function renderLobby(msg){B.view='lobby';const games=lsGet(LSG,[]);
  <hr><label class="fl">Código da partida do seu adversário<input id="bCode" maxlength="6" placeholder="Ex.: K7QX" style="text-transform:uppercase"></label>
  <div class="row"><button id="bJoin">Entrar na partida</button></div>
  <p class="small muted">Só decks válidos podem ser usados. Líderes e Territórios ainda não entram na partida online: todos começam com 30 de vida.</p></div>
- <div class="box"><h3>Suas partidas</h3>${games.length?games.map(g=>`<div class="gl"><span><b>${esc(g.code)}</b> · ${esc(g.label||'')}</span><button data-open="${esc(g.code)}">Abrir</button></div>`).join(''):'<p class="muted">Nenhuma ainda.</p>'}
+ <div class="box"><h3>Suas partidas</h3>${games.length?games.map(g=>`<div class="gl"><span><b>${esc(g.code)}</b> · ${esc(g.label||'')}</span><span class="row" style="gap:4px"><button data-open="${esc(g.code)}">Abrir</button><button class="mini" data-del="${esc(g.code)}" title="Apagar partida">Apagar</button></span></div>`).join(''):'<p class="muted">Nenhuma ainda.</p>'}
  <details style="margin-top:6px"><summary><b>Diagnóstico</b> (se algo falhar, copie e mande)</summary><textarea id="bDiag" readonly style="width:100%;height:160px;margin-top:6px"></textarea><button id="bDiagCopy">Copiar diagnóstico</button></details>
  <h3 style="margin-top:14px">Como jogar online</h3><ol class="small"><li>Os dois abrem esta página e salvam um deck em “Montar deck”.</li><li>Um clica em <b>Criar partida</b> e manda o código de 4 letras para o outro.</li><li>O outro digita o código, escolhe o deck e clica em <b>Entrar</b>.</li><li>Turnos, energia, ações, movimento, combate e invasão são automáticos. Reações, Armadilhas e textos ainda não programados têm botões de efeito manual: o jogo paga o custo, registra o texto no histórico, e vocês aplicam o efeito com as ferramentas da carta.</li></ol></div></div>`;
  $('#bCreate').onclick=createGame;$('#bJoin').onclick=joinGame;
  $('#bDiag').value=DIAG.join('\n');$('#bDiagCopy').onclick=async()=>{const txt=DIAG.join('\n');try{await navigator.clipboard.writeText(txt);toast('Diagnóstico copiado')}catch(e){$('#bDiag').select();toast('Selecione o texto e copie (Ctrl+C)')}};
- $('#bt').querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>openGame(b.dataset.open));}
+ $('#bt').querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>openGame(b.dataset.open));
+ $('#bt').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>deleteGame(b.dataset.del));}
+function forget(code){lsSet(LSG,lsGet(LSG,[]).filter(g=>g.code!==code))}
+function deleteGame(code){const m=modal(`<h3>Apagar a partida ${esc(code)}?</h3><p>Ela some para os dois jogadores e não dá para recuperar.</p><div class="row"><button class="pri" data-yes>Apagar para os dois</button><button data-only>Só tirar da minha lista</button><button data-mcancel>Cancelar</button></div>`,'del');
+ m.onclick=async e=>{if(e.target.closest('[data-mcancel]')){closeModal();return}
+  if(e.target.closest('[data-only]')){closeModal();forget(code);toast('Partida tirada da lista.');return renderLobby()}
+  if(e.target.closest('[data-yes]')){closeModal();try{await B.db.doc('games/'+code).delete();diag('partida apagada '+code);toast('Partida apagada.')}catch(err){diag('apagar partida falhou',err);toast('Não consegui apagar no servidor ('+errMsg(err)+'). Tirei só da sua lista.')}
+   forget(code);if(B.view==='game'&&B.code===code){if(B.unsub){B.unsub();B.unsub=null}if(B.rh){try{B.rh.leave()}catch(x){}B.rh=null}clearInterval(B.timer);G=null}renderLobby()}}}
 function pickDeck(){const id=$('#bDeck').value;const d=CalShared.decks()[id];if(!d){toast('Escolha um deck salvo e válido.');return null}
  const name=($('#bName').value||'').trim().slice(0,20)||'Jogador';lsSet(LSN,name);return {name,deck:{name:d.name,nat:d.nat,cards:d.cards}}}
 function remember(code,label){const L=lsGet(LSG,[]).filter(g=>g.code!==code);L.unshift({code,label});lsSet(LSG,L.slice(0,8))}
@@ -112,7 +119,7 @@ async function openGame(code,quiet){
  $('#bt').innerHTML='<div class="box">Carregando partida…</div>';
  const ref=B.db.doc('games/'+code);let got=false;
  const t=setTimeout(()=>{if(!got){if(quiet)renderLobby();else $('#bt').innerHTML='<div class="box">Não consegui carregar a partida. Confira a conexão ou o código. <button id="bBack">Voltar</button></div>';const b=$('#bBack');if(b)b.onclick=()=>renderLobby()}},10000);
- B.unsub=ref.onSnapshot(s=>{diag('estado recebido seq='+(s.exists?s.data().seq:'-')+(s.metadata.fromCache?' (cache)':''));if(!s.exists){got=true;clearTimeout(t);if(quiet)return renderLobby();$('#bt').innerHTML='<div class="box">Partida não encontrada. <button id="bBack">Voltar</button></div>';$('#bBack').onclick=()=>renderLobby();return}
+ B.unsub=ref.onSnapshot(s=>{diag('estado recebido seq='+(s.exists?s.data().seq:'-')+(s.metadata.fromCache?' (cache)':''));if(!s.exists){got=true;clearTimeout(t);forget(code);if(quiet)return renderLobby();$('#bt').innerHTML='<div class="box">Partida não encontrada: ela foi apagada ou o código está errado. <button id="bBack">Voltar</button></div>';$('#bBack').onclick=()=>renderLobby();return}
   if(!s.metadata.fromCache){got=true;clearTimeout(t)}receive(s.data())},e=>{clearTimeout(t);diag('escuta da partida falhou',e)});
  if(B.room){try{B.rh=B.room.join('cal-'+code);B.rh.on('tick',m=>{if(m&&m.seq>B.seq)fetchDoc()});B.rh.on('hello',m=>{if(!m)return;if(m.seq>B.seq)fetchDoc();else if(m.seq<B.seq)B.rh.emit('tick',{seq:B.seq})});diag('sala em tempo real: conectado')}catch(e){B.rh=null;diag('sala em tempo real falhou',e)}}else diag('sala em tempo real indisponível (só o banco será usado)')
  B.timer=setInterval(()=>{try{B.rh&&B.rh.emit('hello',{seq:B.seq})}catch(e){}},5000)}
@@ -219,7 +226,7 @@ function actionsHTML(){const me=ME();if(me<0)return'<p class="muted">Você está
  if(myTurn())a+=`<button class="pri end" data-act="end">Encerrar turno</button>`;
  a+=`<details class="tl"><summary>Ferramentas do jogador</summary><div class="tools"><span>Sua vida</span><button data-ptool="life+">+1</button><button data-ptool="life-">−1</button><span>Vida dele</span><button data-ptool="olife+">+1</button><button data-ptool="olife-">−1</button></div>
  <div class="row"><button data-ptool="draw">Comprar 1</button><button data-ptool="discard">Descartar…</button><button data-ptool="peek">Ver mão do adversário</button><button data-ptool="odiscard">Adversário descarta (você escolhe)…</button><button data-ptool="search">Procurar no deck…</button><button data-ptool="grave">Do cemitério para a mão…</button><button data-ptool="shuffle">Embaralhar deck</button><button data-ptool="energy+">+1 energia neste turno</button></div></details>
- <button data-act="leave" class="small">Sair da mesa (a partida continua salva)</button>`;
+ <button data-act="leave" class="small">Sair da mesa (a partida continua salva)</button><button data-act="delgame" class="small">Apagar esta partida</button>`;
  return a}
 
 
@@ -434,6 +441,7 @@ async function clickBase(pi){const me=ME();const s=B.sel;const u=s&&findU(s.uid)
  if(s.type==='unit'){const m=moveTargets(u).find(m=>m.base);if(m){doMove(u,m);B.sel=null;commit()}}}
 async function act(a,el){const me=ME();const s=B.sel;const u=s&&findU(s.uid);
  if(a==='leave')return leave();
+ if(a==='delgame')return deleteGame(B.code);
  if(a==='copylog'){const txt=`Calamitas 0.5 — partida ${B.code}\n`+G.log.join('\n');try{await navigator.clipboard.writeText(txt);toast('Histórico copiado')}catch(e){modal(`<h3>Histórico</h3><textarea style="width:100%;height:50vh">${esc(txt)}</textarea><div class="row"><button data-mcancel>Fechar</button></div>`).onclick=e=>{if(e.target.closest('[data-mcancel]'))closeModal()}}return}
  if(a==='cancel'){B.sel=null;return render()}
  if(a==='playnow'&&u)return playAt(u,null);
@@ -442,7 +450,8 @@ async function act(a,el){const me=ME();const s=B.sel;const u=s&&findU(s.uid);
  if(a==='energycard'&&u){let disc=[];if(u.cost.D){disc=await chooseCards(`Descarte ${u.cost.D} carta para jogar ${u.name}`,G.p[me].hand.filter(x=>x!==u),u.cost.D);if(!disc)return}if(energyCard(me,u,disc)){B.sel=null;commit()}return}
  if(a==='basic'){const d=await chooseCards('Descarte 1 carta para ganhar 1 Recurso Básico',G.p[me].hand,1);if(d&&d[0]&&energyBasic(me,d[0])){B.sel=null;commit()}return}
  if(a==='ab'&&u){const ab=abilities(u).find(x=>x.id===el.dataset.ab);if(!ab)return;const A=AB[u.name];let disc;if(ab.id==='ab'&&A&&A.D){disc=await chooseCards(`Descarte ${A.D} carta para usar a habilidade`,G.p[me].hand,A.D);if(!disc)return}
-  if(ab.t){B.sel={type:'ability',uid:u.uid,ab,disc};return render()}useAbility(u,ab.id,null,disc);B.sel=null;commit();if(ab.id==='gen'){const g=genAb(u);const m=g&&g.txt.match(/cause (\d) de dano numa unidade inimiga adjacente/i);if(m){const t=await pickTarget(`${u.name}: unidade inimiga adjacente (${m[1]} de dano)`,orthAdjUnits(u,OPP()).filter(x=>!hiddenFor(x)),false);if(t){const d=dealDamage(null,t,+m[1]);log(`${u.name}: ${d} de dano em ${t.name}.`);checkDeaths();commit()}}}return peekHand(u)}
+  if(ab.t){B.sel={type:'ability',uid:u.uid,ab,disc};return render()}useAbility(u,ab.id,null,disc);B.sel=null;commit();if(ab.id==='gen'){const g0=genAb(u);const mc=g0&&g0.txt.match(/Consertar (\d) numa construção( ou unidade Droide)? sua/i);if(mc){const list=inPlay(ME()).filter(x=>x.dmg>0&&(x.c.t==='Construção'||(mc[2]&&x.c.cl==='Droide')));const t=await pickTarget(`${u.name}: Consertar ${mc[1]}`,list,false);if(t){t.dmg=Math.max(0,t.dmg-(+mc[1]));log(`${u.name} conserta ${mc[1]} de dano em ${t.name}.`);commit()}}}
+ if(ab.id==='gen'){const g=genAb(u);const m=g&&g.txt.match(/cause (\d) de dano numa unidade inimiga adjacente/i);if(m){const t=await pickTarget(`${u.name}: unidade inimiga adjacente (${m[1]} de dano)`,orthAdjUnits(u,OPP()).filter(x=>!hiddenFor(x)),false);if(t){const d=dealDamage(null,t,+m[1]);log(`${u.name}: ${d} de dano em ${t.name}.`);checkDeaths();commit()}}}return peekHand(u)}
  if(a==='end')return endMyTurn()}
 async function endMyTurn(){const me=ME();if(!myTurn())return;const ex=handExcess(me);if(ex){const d=await chooseCards(`Limite de mão: descarte ${ex} carta(s)`,G.p[me].hand,ex,{cancel:false});discardCards(me,d)}
  B.sel=null;endTurn();if(!G.over)startTurn(1-me);commit()}
