@@ -230,7 +230,7 @@ function route(){
 /* ---------- início ---------- */
 (async()=>{
  try{
-  const [raw,st]=await Promise.all([fetch('data.json').then(r=>r.json()),fetch('starters.json').then(r=>r.json())]);
+  const [raw,st]=await Promise.all([fetch('data.json',{cache:'no-cache'}).then(r=>r.json()),fetch('starters.json',{cache:'no-cache'}).then(r=>r.json())]);
   D=R.prepare(raw); STARTERS=st;
  }catch(e){document.querySelector('main').innerHTML='<div class="empty">Não consegui carregar as cartas. Recarregue a página.</div>';return;}
  const dr=lsGet(LSD); if(dr&&dr.deck&&dr.deck.nat){S.cur=dr.deck;R.migrate(D,S.cur);S.curId=dr.id||null;S.dirty=!!dr.dirty;}
