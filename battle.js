@@ -75,7 +75,7 @@ function renderLobby(msg){B.view='lobby';const games=lsGet(LSG,[]);
  <div class="row"><button class="pri" id="bCreate">Criar partida</button></div>
  <hr><label class="fl">Código da partida do seu adversário<input id="bCode" maxlength="6" placeholder="Ex.: K7QX" style="text-transform:uppercase"></label>
  <div class="row"><button id="bJoin">Entrar na partida</button></div>
- <p class="small muted">Só decks válidos podem ser usados. Líderes e Territórios ainda não entram na partida online: todos começam com 30 de vida.</p></div>
+ <p class="small muted">Só decks válidos podem ser usados. Se o deck tem Líder, ele começa na sua base e a vida dele é a sua vida: se o Líder cair, você perde. Sem Líder, você começa com 30 de vida. Territórios ainda não entram na partida online.</p></div>
  <div class="box"><h3>Suas partidas</h3>${games.length?games.map(g=>`<div class="gl"><span><b>${esc(g.code)}</b> · ${esc(g.label||'')}</span><span class="row" style="gap:4px"><button data-open="${esc(g.code)}">Abrir</button><button class="mini" data-del="${esc(g.code)}" title="Apagar partida">Apagar</button></span></div>`).join(''):'<p class="muted">Nenhuma ainda.</p>'}
  <details style="margin-top:6px"><summary><b>Diagnóstico</b> (se algo falhar, copie e mande)</summary><textarea id="bDiag" readonly style="width:100%;height:160px;margin-top:6px"></textarea><button id="bDiagCopy">Copiar diagnóstico</button></details>
  <h3 style="margin-top:14px">Como jogar online</h3><ol class="small"><li>Os dois abrem esta página e salvam um deck em “Montar deck”.</li><li>Um clica em <b>Criar partida</b> e manda o código de 4 letras para o outro.</li><li>O outro digita o código, escolhe o deck e clica em <b>Entrar</b>.</li><li>Turnos, energia, ações, movimento, combate e invasão são automáticos. Reações, Armadilhas e textos ainda não programados têm botões de efeito manual: o jogo paga o custo, registra o texto no histórico, e vocês aplicam o efeito com as ferramentas da carta.</li></ol></div></div>`;
@@ -90,7 +90,7 @@ function deleteGame(code){const m=modal(`<h3>Apagar a partida ${esc(code)}?</h3>
   if(e.target.closest('[data-yes]')){closeModal();try{await B.db.doc('games/'+code).delete();diag('partida apagada '+code);toast('Partida apagada.')}catch(err){diag('apagar partida falhou',err);toast('Não consegui apagar no servidor ('+errMsg(err)+'). Tirei só da sua lista.')}
    forget(code);if(B.view==='game'&&B.code===code){if(B.unsub){B.unsub();B.unsub=null}if(B.rh){try{B.rh.leave()}catch(x){}B.rh=null}clearInterval(B.timer);G=null}renderLobby()}}}
 function pickDeck(){const id=$('#bDeck').value;const d=CalShared.decks()[id];if(!d){toast('Escolha um deck salvo e válido.');return null}
- const name=($('#bName').value||'').trim().slice(0,20)||'Jogador';lsSet(LSN,name);return {name,deck:{name:d.name,nat:d.nat,cards:d.cards}}}
+ const name=($('#bName').value||'').trim().slice(0,20)||'Jogador';lsSet(LSN,name);return {name,deck:{name:d.name,nat:d.nat,cards:d.cards,leader:d.leader||''}}}
 function remember(code,label){const L=lsGet(LSG,[]).filter(g=>g.code!==code);L.unshift({code,label});lsSet(LSG,L.slice(0,8))}
 async function createGame(){if(!B.db)return;const s=pickDeck();if(!s)return;
  let code='';for(let i=0;i<4;i++)code+=CODECH[Math.floor(Math.random()*CODECH.length)];
@@ -108,7 +108,7 @@ async function joinGame(){if(!B.db)return;const code=($('#bCode').value||'').tri
  if(doc.seats[0]&&doc.seats[0].id===B.uid){remember(code,'sua partida');return openGame(code)}
  if(doc.seats[1]&&doc.seats[1].id!==B.uid){toast('Essa partida já tem dois jogadores. Abrindo como espectador.');return openGame(code)}
  doc.seats[1]={id:B.uid,name:s.name,deck:s.deck};
- const specs=doc.seats.map(x=>({nat:x.deck.nat,name:x.name,cards:x.deck.cards}));
+ const specs=doc.seats.map(x=>{const lc=x.deck.leader?(D().leaders||[]).find(l=>l.n===x.deck.leader):null;return{nat:x.deck.nat,name:x.name,cards:x.deck.cards,leaderCard:lc?{n:lc.n,a:lc.a,d:lc.d,h:lc.h||'',cl:lc.cl||'',cat:lc.cat||'Líder',nat:lc.nat}:null}});
  newGame(specs,Math.random()<.5?0:1);G.phase='mull';G.mull=[false,false];log(`Partida criada: ${specs[0].name} (${specs[0].nat}) contra ${specs[1].name} (${specs[1].nat}). ${G.p[G.first].name} começa.`);
  doc.status='playing';doc.seq=(doc.seq||1)+1;doc.by=B.uid;doc.g=pack();
  try{await ref.set(doc);diag('entrou na partida '+code)}catch(e){diag('gravar entrada falhou',e);toast('Não consegui entrar: '+errMsg(e));return}
@@ -188,7 +188,7 @@ function stripHTML(pi,h){const P=G.p[pi],me=pi===ME();const name=B.doc.seats[pi]
  const en=P.energy.map(e=>`<span class="pip ${e.tapped?'off':''} ${e.agua?'agua':''}" title="${esc(e.name)}${e.gen>1?' (gera '+e.gen+')':''}">${e.gen}</span>`).join('')||'<span class="muted">sem energia</span>';
  const acts=Array.from({length:5},(_,i)=>`<span class="act ${i<P.actions?'on':''}"></span>`).join('');
  return`<div class="strip ${G.turn===pi&&G.phase==='play'?'turn':''}"><div class="who" style="--nc:${NATCOL[P.nat]}"><span class="nm">${esc(name)}${me?' (você)':''}</span><span class="nat">${esc(P.nat)}${G.turn===pi&&G.phase==='play'?' · <b>na vez</b>':''}</span></div>
- <button class="life ${h.player&&!me?'hla':''}" data-player="${pi}">${P.life}<small>vida</small></button>
+ <button class="life ${h.player&&!me?'hla':''} ${P.leader?'lead':''}" data-player="${pi}" title="${P.leader?'Vida do Líder':'Vida do jogador'}">${lifeOf(pi)}<small>${P.leader?'Líder':'vida'}</small></button>
  <div class="meta"><div><label>Energia</label>${en}${P.pool?` <span class="pool">+${P.pool}</span>`:''} <span class="free">livre: ${energyAvail(pi)}</span>${me&&myTurn()?` <button class="mini" data-act="basic" ${P.energyPlayed||!P.hand.length?'disabled':''} title="Descarte 1 carta da mão para ganhar 1 Recurso Básico (1 jogada de energia por turno)">+ Recurso Básico (descartar 1)</button>`:''}</div><div><label>Ações</label>${acts}</div>
  <div class="muted">Deck ${P.deck.length} · Mão ${P.hand.length} · <a href="#" data-grave="${pi}">Cemitério ${P.grave.length}</a>${P.docs.length?' · Doutrinas: '+P.docs.map(d=>`<span class="docn" data-uid="${d.uid}">${esc(d.name)}</span>`).join(', '):''}</div></div></div>`}
 /* ---------- campo de batalha por nação: art/campo-<nação>.jpg ---------- */
@@ -363,6 +363,11 @@ async function maybeModal(){if(modalKey==='choose')return;const me=ME();if(me<0|
 
 /* ---------- busca no deck ---------- */
 const SQ=[];
+const PQ=[];
+window.__calPlace=(p,x,cells,src)=>{if(!G||p!==ME()){placeOnBoard(x,cells[0].r,cells[0].c);x.fresh=true;return}PQ.push({p,x,cells,src});setTimeout(runPlaceQ,0)};
+function runPlaceQ(){const q=PQ.shift();if(!q)return;const me=ME();const dir=c=>{const dr=c.r-q.src.r,dc=c.c-q.src.col;const fwd=(me===0?-1:1);return dc===-1?'à esquerda':dc===1?'à direita':dr===fwd?'à frente':'atrás'};
+ const m=modal(`<h3>${esc(q.src.name)}: onde criar o Campo de Energia?</h3><p class="small muted">Casas vazias ao lado da Barreira.</p><div class="row">${q.cells.map((c,i)=>`<button class="pri" data-pc="${i}">${dir(c)}</button>`).join('')}</div>`,'choose');
+ m.onclick=e=>{const b=e.target.closest('[data-pc]');if(!b)return;const c=q.cells[+b.dataset.pc];closeModal();placeOnBoard(q.x,c.r,c.c);q.x.fresh=true;log(`${G.p[q.p].name} cria um Campo de Energia 0/2 ${dir(c)} da Barreira.`);commit();setTimeout(runPlaceQ,0)}}
 window.__calSearch=(p,f,label,n)=>{if(!G||p!==ME())return;SQ.push({p,f,label,n});setTimeout(runSearchQ,0)};
 let SQrun=false;
 async function runSearchQ(){if(SQrun)return;SQrun=true;try{while(SQ.length){const q=SQ.shift();const P=G.p[q.p];
@@ -504,8 +509,10 @@ function tool(kind,u){const me=ME();const nm=G.p[me].name;const L=t=>log(`${nm} 
  else if(kind==='kill'){L(`destrói ${u.name}.`);destroy(u,null);B.sel=null}
  checkWin();commit()}
 async function ptool(kind){const me=ME(),op=1-me;const P=G.p[me];const nm=P.name;const L=t=>log(`${nm} (manual): ${t}`);
- if(kind==='life+'){P.life++;L(`ganha 1 de vida (${P.life}).`)}
- else if(kind==='life-'){P.life--;L(`perde 1 de vida (${P.life}).`)}
+ if(kind==='life+'){if(P.leader){healPlayer(ME(),1)}else{P.life++;L(`ganha 1 de vida (${P.life}).`)}}
+ else if(kind==='life-'){if(P.leader){hurtPlayer(ME(),1,null)}else{P.life--;L(`perde 1 de vida (${P.life}).`)}}
+ else if(kind==='olife+'&&G.p[op].leader){healPlayer(op,1)}
+ else if(kind==='olife-'&&G.p[op].leader){hurtPlayer(op,1,null)}
  else if(kind==='olife+'){G.p[op].life++;L(`${G.p[op].name} ganha 1 de vida (${G.p[op].life}).`)}
  else if(kind==='olife-'){G.p[op].life--;L(`${G.p[op].name} perde 1 de vida (${G.p[op].life}).`)}
  else if(kind==='draw'){draw(P);L('compra 1 carta.')}
