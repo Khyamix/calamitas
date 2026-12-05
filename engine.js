@@ -11,7 +11,7 @@ function parseCost(s){let R=0,D=0;if(!s||s==='-'||s==='None')return{R,D};for(con
 function kwOf(c){const t=(c.h||'').toLowerCase();const num=re=>{const m=t.match(re);return m?+m[1]:0};const inim=t.match(/inimigo (\S+) (\d)/);
  return{voar:/\bvoar\b/.test(t)&&!/ganha (habilidade de )?voar|perde a habilidade/.test(t),alcance:/longo alcance/.test(t)?0:num(/alcance (\d)/),longo:/longo alcance/.test(t)&&c.t==='Unidade',antecip:/antecipa/.test(t)&&c.t==='Unidade',inic:/iniciativa/.test(t)&&c.t!=='Tática',escudo:num(/escudo (\d)/),
  veneno:num(/veneno (\d)/),atropelar:/^atropelar|; ?atropelar/.test(t),sangue:/sangue na [áa]gua/.test(t),aquatico:/aqu[áa]tico/.test(t),rasante:/rasante/.test(t),
- tocaia:/tocaia/.test(t),segundo:/segundo f[ôo]lego/.test(t),contra:/contra[- ]ataque/.test(t)?(num(/contra[- ]ataque (\d)/)||2):0,defensor:/defensor/.test(t)&&c.t==='Unidade',cerco:/cerco/.test(t)&&c.t!=='Tática',
+ tocaia:/tocaia/.test(t),segundo:/segundo f[ôo]lego/.test(t),contra:/contra[- ]ataque/.test(t)?(num(/contra[- ]ataque (\d)/)||2):0,defensor:/defensor/.test(t)&&c.t==='Unidade',cerco:/cerco/.test(t)&&c.t!=='Tática'?(num(/cerco (\d)/)||1):0,
  ecdise:/ecdise/.test(t),barreira:/barreira/.test(t)&&c.t==='Construção',onboard:/pode ser colocada no tabuleiro/.test(t),antiaereo:/anti-?a[ée]reo/.test(t),
  agua:c.cat==='Água'||/conta como uma carta [áa]gua/.test(t),unico:/^único/.test(t)||/herói/i.test(c.cat||''),
  provocar:/provocar/.test(t),camuflagem:/camuflagem/.test(t)&&c.t==='Unidade',multi:/multi-?ataque/.test(t)&&c.t==='Unidade',critico:/golpe cr[íi]tico/.test(t)?(num(/golpe cr[íi]tico (\d)/)||2):0,
@@ -100,7 +100,7 @@ function uniqueBlocked(p,u){return u.kw.unico&&inPlay(p).concat(G.p[p].docs).som
 function isSick(u){return isUnit(u)&&u.fresh&&!hasK(u,'antecip')&&!(OPT.noSick&&G.turnNo>=3)}
 
 // ----- dano e morte -----
-function dealDamage(src,t,n){if(n<=0||!alive(t))return 0;if(src&&t.c.t==='Construção'&&hasCerco(src))n*=2;n-=kwN(t,'escudo');if(t.prevent){const pv=Math.min(t.prevent,n);t.prevent-=pv;n-=pv}if(n<=0)return 0;t.dmg+=n;return n}
+function dealDamage(src,t,n){if(n<=0||!alive(t))return 0;if(src&&t.c.t==='Construção'&&hasCerco(src))n+=Math.max(kwN(src,'cerco'),hasK(src,'sabotador')?1:0);n-=kwN(t,'escudo');if(t.prevent){const pv=Math.min(t.prevent,n);t.prevent-=pv;n-=pv}if(n<=0)return 0;t.dmg+=n;return n}
 function removeFrom(u){if(u.loc==='trap'){const T=G.traps||[];const i=T.indexOf(u);if(i>=0)T.splice(i,1)}else if(u.loc==='board'){G.board[u.r][u.col]=null}else if(u.loc==='base'){const B=G.p[u.owner].base;B.splice(B.indexOf(u),1)}}
 function destroy(u,killer){removeFrom(u);u.loc='grave';if(u.c.cat!=='Ficha')G.p[u.owner].grave.push(u.name);log(`${u.name} (${G.p[u.owner].name}) foi destruída.`);if(isUnit(u)){G.deathsThisTurn++;onDeath(u,killer)}}
 function checkDeaths(killer){let again=true;while(again){again=false;
@@ -237,7 +237,7 @@ function tutor(p,f,label,qty){if(typeof window!=='undefined'&&window.__calSearch
 function discardChoice(p,n,filter){const P=G.p[p];const xs=P.hand.filter(filter||(()=>true)).sort((a,b)=>totalCost(a.c)-totalCost(b.c)).slice(0,n);discardCards(p,xs);if(xs.length)log(`${P.name} descarta ${xs.length} carta(s).`)}
 function wipe(f){for(const u of[...boardCards(),...G.p[0].base,...G.p[1].base])if(f(u))destroy(u,null)}
 function bounce(t){removeFrom(t);const n=mk(t.name,t.owner);n.loc='hand';G.p[t.owner].hand.push(n);log(`${t.name} volta para a mão.`)}
-const MODS={'Garra de Aço':{a:1,kw:{cerco:true}},'Essas Botas!':{a:2,kw:{atropelar:true}},'Exoesqueleto Reforçado':{d:1},'Escamas de Pedra':{d:1,cond:u=>u.c.nat==='Répteis'},'Asas Majestosas':{kw:{voar:true},draw:1},
+const MODS={'Garra de Aço':{a:1,kw:{cerco:1}},'Essas Botas!':{a:2,kw:{atropelar:true}},'Exoesqueleto Reforçado':{d:1},'Escamas de Pedra':{d:1,cond:u=>u.c.nat==='Répteis'},'Asas Majestosas':{kw:{voar:true},draw:1},
  'Garras de Metal Afiadas':{a:2},'Lança Hakzam':{a:3,d:2},'Escudo de Plasma':{d:1},'Roupa de Batalha':{a:2,d:2,cond:u=>u.c.cl==='Humanos'},
  'Rifle de Precisão HkXTZ':{a:1,d:-1,kw:{sniper:true}},'Rifle de Longo Alcance':{a:1,kw:{longo:true}},'Implante de Velocidade':{kw:{antecip:true}},'Asas Mecânicas':{kw:{voar:true}},
  'Impulso de Força':{a:2},'Impulso de Defesa':{d:2},'Impulso de Velocidade':{kw:{inic:true}},'Pernas Robustas':{kw:{atropelar:true}},'Membros Elásticos':{kw:{alcance:1}},'Megamutação':{a:2,d:2},
@@ -266,7 +266,7 @@ const FX={
  'Área de Nidificação':{play:p=>{const cl={};for(const x of units(p))if(x.c.cl)cl[x.c.cl]=(cl[x.c.cl]||0)+1;drawN(p,Object.values(cl).reduce((s,v)=>s+Math.floor(v/2),0))}},
  'Nova Tecnologia Disponível':{play:p=>{drawN(p,2);discardChoice(p,1)}},
  'Vantagem Tática':{play:p=>{for(const x of ownT(p,x=>x.loc==='board').sort((a,b)=>atk(b)-atk(a)).slice(0,2))x.buffs.push({a:1,d:1,exp:G.turnNo+1})}},
- 'Canhão de Íons':{t:'enemyAny',play:(p,u,t)=>{dealDamage({kw:{cerco:true},mods:[],tKw:{},c:{}},t,8)}},
+ 'Canhão de Íons':{t:'enemyAny',play:(p,u,t)=>{dealDamage({kw:{cerco:2},mods:[],tKw:{},c:{}},t,8)}},
  'Raios Gama':{t:'ownUnit',f:x=>x.c.nat==='Mutantes',play:(p,u,t)=>t.buffs.push({a:3,d:1,exp:G.turnNo})},
  'Mutação Seletiva':{play:p=>tutor(p,c=>c.t==='Modificação'&&/muta/i.test(c.cat||''),'uma Mutação')},
  'N.U.K.E.':{play:p=>wipe(x=>isUnit(x)||x.c.t==='Construção')},
