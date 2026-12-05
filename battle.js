@@ -144,21 +144,44 @@ function highlights(){const h={cells:new Set(),uids:new Set(),player:false,base:
 
 /* ---------- desenho ---------- */
 const KWS=[['voar','Voar'],['alcance','Alcance'],['longo','Longo Alcance'],['antecip','Antecipação'],['inic','Iniciativa'],['escudo','Escudo'],['veneno','Veneno'],['atropelar','Atropelar'],['sangue','Sangue na Água'],['aquatico','Aquático'],['rasante','Rasante'],['tocaia','Tocaia'],['segundo','Segundo Fôlego'],['contra','Contra-Ataque'],['defensor','Defensor'],['cerco','Cerco'],['ecdise','Ecdise'],['barreira','Barreira'],['antiaereo','Antiaéreo'],['provocar','Provocar'],['camuflagem','Camuflagem'],['multi','Multi-Ataque'],['critico','Golpe Crítico'],['frenetico','Frenético'],['furia','Fúria'],['sabotador','Sabotador'],['sniper','Sniper'],['regen','Regenerar'],['tinta','Tinta'],['guarda','Guarda']];
+/* ---------- moldura das cartas: em pé (mão, base, ampliação) e quadrada (tabuleiro) ---------- */
+const TYPECOL=R.TYPECOL||{};
+function clanMono(cl){if(!cl)return'';const w=cl.trim().split(/\s+/);return w.length>1?(w[0][0]+w[1][0]).toUpperCase():cl.slice(0,2)}
+function stCls(cur,pr){return cur>pr?'up':cur<pr?'dn':''}
+function statsOf(u){const c=u.c;const a=atk(u),d=alive(u)?remaining(u):dfn(u);return{a,d,ac:stCls(a,c.a||0),dc:(u.dmg>0&&alive(u))?'dn':stCls(d,c.d||0)}}
+function gemsHTML(u){const k=u.cost||{},n=u.c.nat;let g='';if(k.D)g+=`<i class="g gx gdc" title="${k.D} de descarte">${k.D}${CalIcons.discard()}</i>`;
+ if(k.R||!k.D)g+=`<i class="g gx gr" title="${k.R||0} de energia (${esc(n)})">${k.R||0}${CalIcons.energy(n)}</i>`;return g}
+function artImg(c){return`<img class="fai" src="art/${CalShared.artSlug(c.n)}.jpg" alt="" loading="lazy" onerror="this.closest('.fr').classList.add('noart');this.remove()">`}
+function frameState(u){const me=ME();const sick=alive(u)&&!u.trap&&isSick(u);let act='';
+ if(alive(u)&&!u.trap&&u.loc!=='hand'&&hasActivation(u)){const can=u.owner===me&&(myTurn()&&abilities(u).length>0||canQuick(u)&&quickAbs(u).some(q=>q.R<=energyAvail(me)));act=`<i class="av ${can?'on':''}" ${u.owner===me?`data-avu="${u.uid}"`:''} title="${can?'Clique para ativar':'Tem habilidade de Ativar'}">⚡</i>`}
+ const mk=[u.cnt?'+'+u.cnt+'/+'+u.cnt:'',u.pA?'+'+u.pA+'/+0':'',u.pD?'+0/+'+u.pD:''].filter(Boolean).join(' ');
+ return{sick,act,mk}}
+function frameHTML(u,mode,o={}){const c=u.c,me=ME(),isU=(c.t==='Unidade'||c.t==='Construção')&&!u.trap;
+ const wa=B.artOn&&!u.trap&&!u.hidden&&CalShared.artHas(c.n);const S=frameState(u);const st=isU?statsOf(u):null;
+ const cls=['bc','fr',mode,'t-'+c.t.replace(/\s/g,'')];if(!wa)cls.push('noart');
+ if(o.h!==undefined){const h=o.h;if(B.sel&&B.sel.uid===u.uid)cls.push('sel');if(h&&h.uids.has(u.uid))cls.push(u.owner===me&&B.sel&&B.sel.type!=='unit'?'hlo':'hla');
+  if(u.tapped)cls.push('tap');if(u.attacked&&alive(u)&&u.loc!=='hand')cls.push('atkd');if(u.hidden)cls.push('hid');if(u.owner!==me&&u.loc!=='hand'&&me>=0)cls.push('foe');
+  if(o.hand&&myTurn()&&(canPlay(me,u)||canSetTrap(me,u)||(u.c.t==='Recurso'&&!G.p[me].energyPlayed)))cls.push('ok');
+  if(o.hand&&!myTurn()&&G.phase==='play'&&u.c.t==='Reação'&&canPlayManual(me,u))cls.push('ok')}
+ if(S.sick&&S.act)cls.push('both');
+ const art=wa?artImg(c):`<div class="fph">${CalIcons.emblem(c.nat)}</div>`;
+ const tkw=KWS.filter(([k])=>u.tKw&&u.tKw[k]&&!u.kw[k]).map(([k,l])=>l).join(' · ');
+ const zz=S.sick?'<i class="zz" title="Enjoo: entrou neste turno, ainda não ataca nem ativa">💤</i>':'';
+ const mk=S.mk?`<i class="g gm" title="Marcadores permanentes">${S.mk}</i>`:'';
+ const md=u.mods&&u.mods.length?`<i class="md" title="${esc(u.mods.map(m=>m.name).join(', '))}">+${u.mods.length} mod</i>`:'';
+ const eg=u.eggs?`<i class="eg">ovos ${u.eggs}</i>`:'';
+ const att=`data-uid="${u.uid}" style="--nc:${NATCOL[c.nat]||'#999'};--tc:${TYPECOL[c.t]||'#777'}"`;
+ if(mode==='sq'){const k=u.cost||{};
+  return`<div class="${cls.join(' ')}" ${att} title="${esc(c.n)}">${art}<span class="snm">${esc(c.n)}</span>
+  <i class="g gc">${k.R||k.D||0}</i>${mk}${st?`<i class="g ga ${st.ac}">${st.a}</i><i class="g gd ${st.dc}">${st.d}</i>`:''}${zz}${S.act}${md}${eg}</div>`}
+ const txt=mode==='fz'?CalShared.kwHtml(c.h||''):esc(c.h||'');
+ return`<div class="${cls.join(' ')}" ${att}><div class="fs">${gemsHTML(u)}${c.cl?`<i class="fcl" title="Clã ${esc(c.cl)}">${esc(clanMono(c.cl))}</i>`:''}<span class="fsp"></span>${st?`<i class="g ga ${st.ac}" title="Ataque">${st.a}</i><i class="g gd ${st.dc}" title="Defesa">${st.d}</i>`:''}</div>
+ <div class="fm"><div class="fn"><span class="fnn">${esc(c.n)}</span>${CalIcons.emblem(c.nat)}</div><div class="fa">${art}${mk}${zz}</div>
+ <div class="fty">${esc(c.t)}${c.cl?' · '+esc(c.cl):''}${c.cat?' · '+esc(c.cat):''}${u.trap?' · virada':''}</div>
+ <div class="ftx">${tkw?`<b class="tkw">+ ${esc(tkw)}</b> `:''}${txt}${mode==='fz'&&u.mods&&u.mods.length?`<div class="zmd">Modificações: ${u.mods.map(m=>esc(m.name)).join(', ')}</div>`:''}${mode==='fz'&&u.dmg&&alive(u)?`<div class="zdm">Dano: ${u.dmg}</div>`:''}</div></div>${S.act}${md}${eg}</div>`}
 function cardHTML(u,h,o={}){
- if(hiddenFor(u)||o.back)return`<div class="bc back ${h&&h.uids.has(u.uid)?'hla':''}" data-uid="${u.uid}"><span>${u.trap?'Carta virada':'Oculta'}</span></div>`;
- const c=u.c,isU=c.t==='Unidade'||c.t==='Construção',me=ME();
- const kw=KWS.filter(([k])=>u.kw[k]||u.tKw[k]).map(([k,l])=>l+(typeof u.kw[k]==='number'&&u.kw[k]?' '+u.kw[k]:'')).join(' · ');
- const cls=['bc','t-'+c.t.replace(/\s/g,'')];if(B.sel&&B.sel.uid===u.uid)cls.push('sel');
- if(h&&h.uids.has(u.uid))cls.push(u.owner===me&&B.sel&&B.sel.type!=='unit'?'hlo':'hla');
- if(u.tapped)cls.push('tap');if(u.attacked&&alive(u)&&u.loc!=='hand')cls.push('atkd');if(u.hidden)cls.push('hid');if(u.owner!==me&&u.loc!=='hand')cls.push('foe');
- if(o.hand&&myTurn()&&(canPlay(me,u)||canSetTrap(me,u)||(u.c.t==='Recurso'&&!G.p[me].energyPlayed)))cls.push('ok');
- if(o.hand&&!myTurn()&&G.phase==='play'&&u.c.t==='Reação'&&canPlayManual(me,u))cls.push('ok');
- const sick=alive(u)&&!u.trap&&isSick(u);let actI='';if(alive(u)&&!u.trap&&u.loc!=='hand'&&hasActivation(u)){const can=u.owner===me&&(myTurn()&&abilities(u).length>0||canQuick(u)&&quickAbs(u).some(q=>q.R<=energyAvail(me)));actI=`<i class="av ${can?'on':''}" ${u.owner===me?`data-avu="${u.uid}"`:''} title="${can?'Clique para ativar':'Tem habilidade de Ativar'}">⚡</i>`}
- const wa=B.artOn&&!u.trap&&!u.hidden&&CalShared.artHas(c.n);if(wa)cls.push('wart');
- const st=isU&&!u.trap?`<div class="bst"><b class="a">${atk(u)}</b><b class="d">${alive(u)?remaining(u):dfn(u)}</b></div>`:'';
- return`<div class="${cls.join(' ')}" data-uid="${u.uid}" style="--nc:${NATCOL[c.nat]||'#999'}">${wa?`<img class="bart" src="art/${CalShared.artSlug(c.n)}.jpg" alt="" loading="lazy" onerror="this.parentNode.classList.remove('wart');this.remove()">`:''}<div class="top"><span class="cn">${esc(c.n)}</span><span class="cc">${costTxt(u)}</span></div>
- <div class="ty">${esc(c.t)}${c.cl?' · '+esc(c.cl):''}${u.trap?' · virada':''}</div><div class="bkw">${esc(kw)}</div>${st}
- ${u.dmg?`<i class="dm">${u.dmg}</i>`:''}${sick?'<i class="zz" title="Enjoo: entrou neste turno, ainda não ataca nem ativa">💤</i>':''}${actI}${u.cnt||u.pA||u.pD?`<i class="ct" title="Marcadores permanentes">${u.cnt?'+'+u.cnt+'/+'+u.cnt:''}${u.pA?' +'+u.pA+'/+0':''}${u.pD?' +0/+'+u.pD:''}</i>`:''}${u.mods.length?`<i class="md">+${u.mods.length} mod</i>`:''}${u.eggs?`<i class="eg">ovos ${u.eggs}</i>`:''}</div>`}
+ if(hiddenFor(u)||o.back)return`<div class="bc back ${o.cell?'sq':''} ${h&&h.uids.has(u.uid)?'hla':''}" data-uid="${u.uid}"><span>${u.trap?'Carta virada':'Oculta'}</span></div>`;
+ return frameHTML(u,o.cell?'sq':'fp',{h,hand:o.hand})}
 function trapBadge(r,c){const t=(G.traps||[]).find(t=>!t.base&&t.r===r&&t.col===c);if(!t)return'';const mine=t.owner===ME();
  return`<button class="trp ${mine?'mine':''} ${B.sel&&B.sel.uid===t.uid?'sel':''}" data-uid="${t.uid}" title="${mine?esc(t.name):'Carta virada para baixo'}">▼ ${mine?esc(t.name):'virada'}</button>`}
 function stripHTML(pi,h){const P=G.p[pi],me=pi===ME();const name=B.doc.seats[pi]?B.doc.seats[pi].name:P.name;
@@ -168,20 +191,26 @@ function stripHTML(pi,h){const P=G.p[pi],me=pi===ME();const name=B.doc.seats[pi]
  <button class="life ${h.player&&!me?'hla':''}" data-player="${pi}">${P.life}<small>vida</small></button>
  <div class="meta"><div><label>Energia</label>${en}${P.pool?` <span class="pool">+${P.pool}</span>`:''} <span class="free">livre: ${energyAvail(pi)}</span>${me&&myTurn()?` <button class="mini" data-act="basic" ${P.energyPlayed||!P.hand.length?'disabled':''} title="Descarte 1 carta da mão para ganhar 1 Recurso Básico (1 jogada de energia por turno)">+ Recurso Básico (descartar 1)</button>`:''}</div><div><label>Ações</label>${acts}</div>
  <div class="muted">Deck ${P.deck.length} · Mão ${P.hand.length} · <a href="#" data-grave="${pi}">Cemitério ${P.grave.length}</a>${P.docs.length?' · Doutrinas: '+P.docs.map(d=>`<span class="docn" data-uid="${d.uid}">${esc(d.name)}</span>`).join(', '):''}</div></div></div>`}
+/* ---------- campo de batalha por nação: art/campo-<nação>.jpg ---------- */
+const FK='calamitas.fielddk.v1';B.fieldDk=lsGet(FK,55);
+function fieldSlug(nat){return'campo-'+CalShared.artSlug(nat||'')}
+function boardOpen(op,me){const f=pi=>{const s=fieldSlug(G.p[pi].nat);return CalShared.artHas(s)?`url('art/${s}.jpg')`:''};const a=f(op),b=f(me);
+ if(!B.artOn||(!a&&!b))return'<div class="bboard">';
+ return`<div class="bboard fld" style="--fdk:${(B.fieldDk/100).toFixed(2)};${a?`--fop:${a};`:''}${b?`--fme:${b};`:''}">`}
 function render(){if(B.view!=='game')return;const root=$('#bt');hideZoom();
  if(!B.doc){root.innerHTML='<div class="box">Carregando…</div>';return}
  if(!G){const s0=B.doc.seats[0];root.innerHTML=`<div class="box"><h2>Partida ${esc(B.code)}</h2><p>Aguardando o adversário entrar.</p><p class="code">${esc(B.code)}</p><p>Mande este código para ele. Ele abre esta página, vai em <b>Partida</b>, escolhe o deck e digita o código.</p><p class="muted small">Criada por ${esc(s0?s0.name:'')} com ${esc(s0?s0.deck.nat:'')}.</p><div class="row"><button id="bCopy">Copiar código</button><button id="bBack">Voltar</button></div></div>`;
   $('#bCopy').onclick=async()=>{try{await navigator.clipboard.writeText(B.code);toast('Código copiado')}catch(e){toast('Código: '+B.code)}};$('#bBack').onclick=leave;return}
  const spect=ME()<0;const me=spect?0:ME(),op=1-me;const h=spect?{cells:new Set(),uids:new Set()}:highlights();
  const rows=me===0?[0,1,2,3]:[3,2,1,0];const lab=['Retaguarda dele','Vanguarda dele','Sua vanguarda','Sua retaguarda'];
- let b='';rows.forEach((r,i)=>{b+=`<div class="rl">${spect?['Retaguarda','Vanguarda','Vanguarda','Retaguarda'][i]:lab[i]}</div>`;for(let c=0;c<COLS;c++){const x=G.board[r][c];const k=r+','+c;b+=`<div class="cell ${i<2?'op':'mine'} ${h.cells.has(k)?'hlm':''} ${h.rows?'hlr':''}" data-cell="${k}">${x?cardHTML(x,h):''}${trapBadge(r,c)}</div>`}});
- const enz=pi=>{const sp=G.p[pi].energy.filter(e=>e.name!=='Recurso Básico');const nb=G.p[pi].energy.length-sp.length;return`<div class="benz"><span class="lbl">Energias</span>${sp.map(e=>{const ix=G.p[pi].energy.indexOf(e);const ha=CARDS[e.name]&&/Ativar/.test(CARDS[e.name].h||'');const can=ha&&pi===me&&!e.tapped&&G.p[pi].actions>=1&&G.phase==='play'&&!G.over;return`<div class="ec ${e.tapped?'off':''} ${e.agua?'agua':''}" data-en="${esc(e.name)}" data-enp="${pi}">${ha?`<i class="av ${can?'on':''}" ${pi===me?`data-ena="${ix}"`:''} title="${can?'Ativar (vira esta energia e gasta 1 ação)':'Tem habilidade de Ativar'}">⚡</i>`:''}<b>${esc(e.name)}</b><small>gera ${e.gen}${e.agua?' · Água':''}${e.tapped?' · usada':''}</small></div>`}).join('')}${nb?`<div class="ec basic"><b>Recurso Básico ×${nb}</b></div>`:''}${!G.p[pi].energy.length?'<span class="muted small">nenhuma</span>':''}</div>`};
- const base=pi=>{const P=G.p[pi];const can=pi===me&&h.base;return`<div class="brow">${enz(pi)}<div class="bbase ${can?'hlm':''}" data-base="${pi}"><span class="lbl">Base ${pi===me&&!spect?'(sua)':'dele'}</span>${[...P.base,...(G.traps||[]).filter(t=>t.base&&t.owner===pi)].map(u=>cardHTML(u,h)).join('')||'<span class="muted">vazia</span>'}</div></div>${P.docs.length?`<div class="docz"><span class="lbl">Doutrinas em jogo ${pi===me&&!spect?'(suas)':'(dele)'} · ficam até serem removidas</span>${P.docs.map(u=>cardHTML(u,h)).join('')}</div>`:''}`};
- root.innerHTML=`<div class="bwrap"><div class="bmain">${banner()}${stripHTML(op,h)}${base(op)}<div class="bboard">${b}</div>${base(me)}${stripHTML(me,h)}
- <div class="bhand">${spect?'<span class="muted">Espectador: as mãos ficam escondidas.</span>':G.p[me].hand.map(u=>cardHTML(u,h,{hand:true})).join('')||'<span class="muted">mão vazia</span>'}</div>
+ let b='';rows.forEach((r,i)=>{b+=`<div class="rl">${spect?['Retaguarda','Vanguarda','Vanguarda','Retaguarda'][i]:lab[i]}</div>`;for(let c=0;c<COLS;c++){const x=G.board[r][c];const k=r+','+c;b+=`<div class="cell ${i<2?'op':'mine'} ${h.cells.has(k)?'hlm':''} ${h.rows?'hlr':''}" data-cell="${k}">${x?cardHTML(x,h,{cell:true}):''}${trapBadge(r,c)}</div>`}});
+ const enz=pi=>{const sp=G.p[pi].energy.filter(e=>e.name!=='Recurso Básico');const nb=G.p[pi].energy.length-sp.length;return`<div class="benz"><span class="lbl">Energias</span>${sp.map(e=>{const ix=G.p[pi].energy.indexOf(e);const ha=CARDS[e.name]&&/Ativar/.test(CARDS[e.name].h||'');const can=ha&&pi===me&&!e.tapped&&G.p[pi].actions>=1&&G.phase==='play'&&!G.over;return`<div class="ec ${e.tapped?'off':''} ${e.agua?'agua':''}" data-en="${esc(e.name)}" data-enp="${pi}">${ha?`<i class="av ${can?'on':''}" ${pi===me?`data-ena="${ix}"`:''} title="${can?'Ativar (vira esta energia e gasta 1 ação)':'Tem habilidade de Ativar'}">⚡</i>`:''}<b>${esc(e.name)}</b><small>gera ${e.gen}${e.agua?' · Água':''}${e.tapped?' · usada':''}</small></div>`}).join('')}${nb?`<div class="ec basic"><b>Recurso Básico ×${nb}</b></div>`:''}${!G.p[pi].energy.length?'<span class="muted small">nenhuma</span>':''}${G.p[pi].docs.length?`<span class="lbl">Doutrinas</span>${G.p[pi].docs.map(u=>`<div class="ec dct ${h&&h.uids.has(u.uid)?'hla':''} ${B.sel&&B.sel.uid===u.uid?'sel':''}" data-uid="${u.uid}"><b>${esc(u.c.n)}</b><small>Doutrina</small></div>`).join('')}`:''}</div>`};
+ const base=pi=>{const P=G.p[pi];const can=pi===me&&h.base;return`<div class="brow">${enz(pi)}<div class="bbase ${can?'hlm':''}" data-base="${pi}"><span class="lbl">Base ${pi===me&&!spect?'(sua)':'dele'}</span>${[...P.base,...(G.traps||[]).filter(t=>t.base&&t.owner===pi)].map(u=>cardHTML(u,h)).join('')||'<span class="muted">vazia</span>'}</div></div>`};
+ root.innerHTML=`<div class="bwrap"><div class="bmain">${banner()}${stripHTML(op,h)}${base(op)}${boardOpen(op,me)}${b}</div>${base(me)}<div class="bdock">${stripHTML(me,h)}
+ <div class="bhand">${spect?'<span class="muted">Espectador: as mãos ficam escondidas.</span>':G.p[me].hand.map(u=>cardHTML(u,h,{hand:true})).join('')||'<span class="muted">mão vazia</span>'}</div></div>
  <div class="muted small">Mão do adversário: ${G.p[op].hand.length} cartas · Partida ${esc(B.code)}</div></div>
  <aside class="bside"><div class="pane" id="bAct">${actionsHTML()}</div><div class="pane" id="bDet">${detailHTML(findU(B.sel&&B.sel.uid)||findU(B.hover))}</div>
- <div class="pane"><label class="chk small"><input type="checkbox" id="zoomChk" ${B.zoomOn?'checked':''}> Ampliar carta ao passar o mouse (no celular: segure o dedo)</label><label class="chk small"><input type="checkbox" id="artChk" ${B.artOn?'checked':''}> Mostrar a arte nas cartas (casas maiores)</label></div><div class="pane"><h3>Histórico</h3><ul class="blog">${G.log.slice(-80).reverse().map(l=>`<li class="${/^—/.test(l)?'tn':''}">${esc(l)}</li>`).join('')}</ul><button data-act="copylog">Copiar histórico</button></div></aside></div>`;
+ <div class="pane"><label class="chk small"><input type="checkbox" id="zoomChk" ${B.zoomOn?'checked':''}> Ampliar carta ao passar o mouse (no celular: segure o dedo)</label><label class="chk small"><input type="checkbox" id="artChk" ${B.artOn?'checked':''}> Mostrar as artes (cartas e campo de batalha)</label><label class="small fdk">Escurecer o campo de batalha <input type="range" id="fieldDk" min="0" max="90" step="5" value="${B.fieldDk}"> <span id="fieldDkV">${B.fieldDk}%</span></label></div><div class="pane"><h3>Histórico</h3><ul class="blog">${G.log.slice(-80).reverse().map(l=>`<li class="${/^—/.test(l)?'tn':''}">${esc(l)}</li>`).join('')}</ul><button data-act="copylog">Copiar histórico</button></div></aside></div>`;
  maybeModal()}
 function banner(){if(G.over){const w=G.over.winner;return`<div class="ban ${w===ME()?'win':''}">${w===ME()?'Vitória!':ME()<0?esc(G.p[w].name)+' venceu.':'Derrota.'}</div>`}
  if(G.phase==='mull')return`<div class="ban">Troca de cartas inicial (mulligan)…</div>`;
@@ -509,7 +538,7 @@ document.addEventListener('click',e=>{if(!document.querySelector('#v-partida.on'
  const bs=e.target.closest('[data-base]');if(bs)return clickBase(+bs.dataset.base)});
 document.addEventListener('toggle',e=>{if(e.target.matches&&e.target.matches('#bDet details.tl'))B.toolsOpen=e.target.open},true);
 document.addEventListener('change',e=>{if(e.target.id==='hideChk')B.hide=e.target.checked});
-document.addEventListener('mouseover',e=>{if(!G||B.view!=='game')return;const cd=e.target.closest('#bt .bbase [data-uid], #bt .bboard [data-uid], #bt .bhand [data-uid], #bt .docn, #bt .trp');if(!cd)return;const id=+cd.dataset.uid;if(B.sel&&findU(B.sel.uid))return;if(id!==B.hover){B.hover=id;const el=$('#bDet');if(el)el.innerHTML=detailHTML(findU(id))}});
+document.addEventListener('mouseover',e=>{if(!G||B.view!=='game')return;const cd=e.target.closest('#bt .bbase [data-uid], #bt .bboard [data-uid], #bt .bhand [data-uid], #bt .docn, #bt .trp, #bt .ec[data-uid]');if(!cd)return;const id=+cd.dataset.uid;if(B.sel&&findU(B.sel.uid))return;if(id!==B.hover){B.hover=id;const el=$('#bDet');if(el)el.innerHTML=detailHTML(findU(id))}});
 function enFake(el){const nm=el.dataset.en;const c=CARDS[nm];if(!c)return null;return{uid:-1,name:nm,c,cost:parseCost(c.cost),kw:{},tKw:{},mods:[],owner:+el.dataset.enp,loc:'energy',dmg:0,cnt:0}}
 document.addEventListener('pointerover',e=>{if(!G||B.view!=='game')return;const el=e.target.closest&&e.target.closest('#bt .ec[data-en]');if(!el)return;const f=enFake(el);if(!f)return;if(!(B.sel&&findU(B.sel.uid))){const d=$('#bDet');if(d)d.innerHTML=`<h3 class="nh" style="--nc:${NATCOL[f.c.nat]||'#999'}">${esc(f.name)}</h3><p class="line"><b>Recurso</b> · ${esc(f.c.nat)}</p><p class="txt">${CalShared.kwHtml(f.c.h||'')}</p>`}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&B.view==='game'&&B.sel){B.sel=null;render()}});
@@ -521,29 +550,22 @@ B.zoomOn=lsGet(ZK,true);
 const AK='calamitas.cardart.v1';B.artOn=lsGet(AK,true);document.documentElement.classList.toggle('arton',B.artOn);
 function zoomHTML(u){
  if(hiddenFor(u))return`<div class="zc back"><span>${u.trap?'Carta virada para baixo':'Carta oculta'}</span></div>`;
- const c=u.c,isU=(c.t==='Unidade'||c.t==='Construção')&&!u.trap,me=ME();
- const kw=KWS.filter(([k])=>u.kw[k]||u.tKw[k]).map(([k,l])=>l+(typeof u.kw[k]==='number'&&u.kw[k]?' '+u.kw[k]:'')).join(' · ');
- return`<div class="zc t-${c.t.replace(/\s/g,'')}" style="--nc:${NATCOL[c.nat]||'#999'}">
- <div class="zt"><span class="zn">${esc(c.n)}</span><span class="zcost">${costTxt(u)}</span></div>
- <div class="zty">${esc(c.t)}${c.cl?' · '+esc(c.cl):''}${c.cat?' · '+esc(c.cat):''}</div>
- ${CalShared.artHTML(c.n,'z')}
- ${kw?`<div class="zkw">${esc(kw)}</div>`:''}
- ${c.h?`<div class="ztx">${CalShared.kwHtml(c.h)}</div>`:''}
- ${u.mods&&u.mods.length?`<div class="zmd">Modificações: ${u.mods.map(m=>esc(m.name)).join(', ')}</div>`:''}
- ${isU?`<div class="zst"><b class="a">${atk(u)}</b>${u.dmg?`<span class="zdm">dano ${u.dmg}</span>`:'<span></span>'}<b class="d">${alive(u)?remaining(u):dfn(u)}</b></div>`:''}</div>`}
+ return frameHTML(u,'fz')}
 let zt=null,zEl=null;
 function zoomBox(){let z=$('#bzoom');if(!z){z=document.createElement('div');z.id='bzoom';document.body.appendChild(z)}return z}
 function placeZoom(x,y){const z=zoomBox();const r=z.getBoundingClientRect();let L=x+18,T=y-r.height/2;if(L+r.width>innerWidth-8)L=x-r.width-18;if(L<8)L=8;T=Math.max(8,Math.min(T,innerHeight-r.height-8));z.style.left=L+'px';z.style.top=T+'px'}
 function showZoom(u,x,y){if(!u)return;const z=zoomBox();z.innerHTML=zoomHTML(u);z.style.display='block';placeZoom(x,y)}
 function hideZoom(){clearTimeout(zt);zt=null;zEl=null;const z=$('#bzoom');if(z)z.style.display='none'}
-function zoomTarget(t){return t.closest&&t.closest('#bt .bc[data-uid], #bmodal .bc[data-uid], #bt .ec[data-en]')}
+function zoomTarget(t){return t.closest&&t.closest('#bt .bc[data-uid], #bmodal .bc[data-uid], #bt .ec[data-en], #bt .ec[data-uid]')}
 function zU(el){return el.dataset.en?enFake(el):findU(+el.dataset.uid)}
 document.addEventListener('pointerover',e=>{if(e.pointerType==='touch'||!B.zoomOn||!G)return;const el=zoomTarget(e.target);if(!el){if(zEl)hideZoom();return}if(el===zEl)return;hideZoom();zEl=el;const x=e.clientX,y=e.clientY;zt=setTimeout(()=>showZoom(zU(el),x,y),180)});
 document.addEventListener('pointermove',e=>{if(e.pointerType==='touch')return;const z=$('#bzoom');if(z&&z.style.display==='block'){if(!zoomTarget(e.target))hideZoom();else placeZoom(e.clientX,e.clientY)}});
 document.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch'){hideZoom();return}const el=zoomTarget(e.target);if(!el||!G)return;const x=e.clientX,y=e.clientY;zt=setTimeout(()=>{showZoom(zU(el),x,y);setTimeout(hideZoom,3500)},450)},true);
 document.addEventListener('pointerup',e=>{if(e.pointerType==='touch')clearTimeout(zt)},true);
 document.addEventListener('scroll',hideZoom,{passive:true});
+document.addEventListener('input',e=>{if(e.target.id!=='fieldDk')return;const v=+e.target.value;const bb=$('#bt .bboard.fld');if(bb)bb.style.setProperty('--fdk',(v/100).toFixed(2));const l=$('#fieldDkV');if(l)l.textContent=v+'%'});
 document.addEventListener('change',e=>{if(e.target.id==='zoomChk'){B.zoomOn=e.target.checked;lsSet(ZK,B.zoomOn);if(!B.zoomOn)hideZoom()}
+ if(e.target.id==='fieldDk'){B.fieldDk=+e.target.value;lsSet(FK,B.fieldDk)}
  if(e.target.id==='artChk'){B.artOn=e.target.checked;lsSet(AK,B.artOn);document.documentElement.classList.toggle('arton',B.artOn);if(G)render()}});
 
 window.__calDebug={commit:()=>commit(),findU,askTraps,peekHand,me:()=>ME(),act,manualAuto,girinoAsk,clickCard,B};

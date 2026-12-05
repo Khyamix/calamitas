@@ -158,18 +158,82 @@ dialog h3{margin-bottom:8px}.natgrid{display:grid;grid-template-columns:repeat(a
 img.art{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px;background:#ddd}img.art.g{aspect-ratio:16/9;margin:4px 0}img.art.t{max-width:260px;margin-bottom:6px}img.art.z{border-radius:10px}img.art.d{margin-bottom:8px}
 .qx{display:grid;gap:6px;margin:8px 0}.qx button{text-align:left}
 .ec{position:relative}.ec .av{position:absolute;right:4px;top:50%;transform:translateY(-50%);font-size:12px;font-style:normal;width:20px;height:20px;line-height:20px;text-align:center;border-radius:50%;background:#e8e4da;opacity:.75}.ec .av.on{background:#ffd34d;opacity:1;box-shadow:0 0 0 2px #b8860b;cursor:pointer}.bc .av.on{cursor:pointer}
-/* arte nas cartas */
-.arton .cell{min-height:150px}.arton .bc{min-height:138px}
-.arton .bbase .bc,.arton .bhand .bc,.arton .pick .bc,.arton .docz .bc{width:132px;min-height:152px}
-.bc.wart{background:#111;color:#fff;border-color:rgba(255,255,255,.35)}
-.bc.wart .bart{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0;pointer-events:none}
-.bc.wart::after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(to bottom,rgba(0,0,0,.82) 0,rgba(0,0,0,.45) 26%,rgba(0,0,0,0) 46%,rgba(0,0,0,0) 66%,rgba(0,0,0,.55) 100%)}
-.bc.wart .top,.bc.wart .ty,.bc.wart .bkw{position:relative;z-index:2}
-.bc.wart .bst,.bc.wart .dm,.bc.wart .zz,.bc.wart .av,.bc.wart .ct,.bc.wart .md,.bc.wart .eg{z-index:3}
-.bc.wart .cn{color:#fff;text-shadow:0 1px 2px #000}.bc.wart .cc,.bc.wart .ty{color:#dfe7ea;text-shadow:0 1px 2px #000}.bc.wart .bkw{color:#9fe0ff;text-shadow:0 1px 2px #000}
-.bc.wart.foe{box-shadow:inset 0 0 0 3px rgba(229,72,77,.75)}.bc.wart.foe.sel{box-shadow:0 0 0 3px var(--own)}
-.bc.wart .ct{background:rgba(0,0,0,.6);border-radius:6px;padding:0 4px}.bc.wart .md{color:#c9b8ff}
-@media(max-width:900px){.arton .cell{min-height:96px}.arton .bc{min-height:86px}.arton .bbase .bc,.arton .bhand .bc{width:104px;min-height:120px}}
+.ec.dct{border-color:#2f7f8a;background:color-mix(in srgb,#2f7f8a 12%,var(--panel));cursor:pointer}.ec.dct.sel{box-shadow:0 0 0 2px var(--own)}.ec.dct.hla{box-shadow:0 0 0 2px var(--bad)}
+.bdock{display:grid;gap:6px}
+.bdock{position:sticky;bottom:0;z-index:6;background:var(--bg);padding:6px 0 4px;box-shadow:0 -8px 12px -8px rgba(0,0,0,.3)}
+.arton .strip{padding:4px 10px;gap:10px}.arton .life{min-height:42px;font-size:24px}.arton .ban{padding:5px 12px}
+@media(max-width:900px){.arton .bdock{position:static;box-shadow:none}}
+
+/* ===== moldura das cartas (Gemas + faixa lateral) ===== */
+:root{--cellh:clamp(90px,calc((100vh - 430px) / 5.2),150px);--pw:108px;--foe:#ff2a2a}
+.cell{min-height:var(--cellh);height:var(--cellh);align-items:center;justify-content:center}
+.bc.fr{--fb:color-mix(in srgb,var(--nc) 30%,#0e0e0e);--fsb:color-mix(in srgb,var(--nc) 48%,#1a1a1a);--fnb:color-mix(in srgb,var(--nc) 32%,#111);--fbody:color-mix(in srgb,var(--nc) 22%,#fbf8f1);
+ padding:0;gap:0;min-height:0;border:2px solid var(--fb);border-top-width:2px;background:var(--fbody);color:#1b1b1b;font-size:11px;line-height:1.15;overflow:hidden}
+.bc.fr .ic{width:1em;height:1em;flex:none;display:block}
+.bc.fr .g{font-style:normal;display:flex;align-items:center;justify-content:center;flex-direction:column;font:700 12px/1 Oswald,sans-serif;border:1.5px solid #fff;border-radius:50%;width:20px;height:20px;color:#fff;flex:none}
+.bc.fr .gx{height:27px;border-radius:10px;gap:1px}.bc.fr .gx .ic{font-size:9px}
+.bc.fr .gr{background:var(--nc);color:#151515}.bc.fr .gdc{background:#77756f}
+.bc.fr .ga{background:#c0392b}.bc.fr .gd{background:#2563b8;border-radius:30% 30% 50% 50%}
+.bc.fr .ga.up,.bc.fr .gd.up{background:#fff;color:#11883f;border-color:#11883f;border-width:2px}
+.bc.fr .ga.dn,.bc.fr .gd.dn{background:#fff;color:#d11a1a;border-color:#d11a1a;border-width:2px}
+.bc.fr .gm{position:absolute;width:auto;height:18px;border-radius:9px;padding:0 5px;background:#0b6b3a;font-size:10.5px;white-space:nowrap}
+.bc.fr .fai{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+.bc.fr .fph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:color-mix(in srgb,var(--nc) 55%,#222);background:color-mix(in srgb,var(--nc) 55%,#fff)}
+.bc.fr .fph .ic{width:42%;height:42%}
+/* em pé: mão, base, escolhas */
+.bc.fr.fp,.bbase .bc.fr.fp,.bhand .bc.fr.fp,.pick .bc.fr.fp,.docz .bc.fr.fp{flex:none;width:var(--pw);height:calc(var(--pw) * 1.42);min-height:0;display:grid;grid-template-columns:24px minmax(0,1fr);border-radius:9px}
+.fr .fs{background:var(--fsb);display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 0}
+.fr .fsp{flex:1}
+.fr .fcl{font:500 10px/1 Oswald,sans-serif;font-style:normal;color:#fff;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.55);border-radius:4px;padding:2px 2px;min-width:18px;text-align:center}
+.fr .fm{display:flex;flex-direction:column;min-width:0;min-height:0}
+.fr .fn{background:var(--fnb);color:#fff;font:500 11px/1.1 Oswald,sans-serif;padding:3px 4px;display:flex;gap:3px;align-items:flex-start;justify-content:space-between}
+.fr .fnn{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.fr .fn .ic{font-size:12px;color:var(--nc);margin-top:1px}
+.fr .fa{flex:1 1 auto;position:relative;min-height:0;overflow:hidden}
+.fr .fty{font:600 10px/1.15 'Barlow Semi Condensed',sans-serif;background:var(--nc);border-left:4px solid var(--tc);padding:2px 4px;color:#151515;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fr .ftx{background:#fffdf8;color:#222;margin:3px;border-radius:4px;padding:2px 4px;font-size:10px;line-height:1.18;height:calc(3 * 1.18em + 4px);overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
+.fr .ftx .tkw{color:#0b6b3a}
+.bc.fp .gm{top:3px;left:3px}.bc.fp .zz{position:absolute;right:3px;top:2px;font-size:14px;font-style:normal}
+.bc.fp .av{position:absolute;left:calc(50% + 12px);bottom:2px;transform:translateX(-50%);z-index:2}
+.bc.fr .md{position:absolute;right:3px;bottom:3px;font:700 10px Oswald;background:#6a5aa8;color:#fff;border-radius:6px;padding:0 4px;font-style:normal;z-index:2}
+.bc.fr .eg{position:absolute;left:28px;bottom:3px;font:700 10px Oswald;background:#7a4;color:#fff;border-radius:6px;padding:0 4px;font-style:normal;z-index:2}
+/* ampliada */
+#bzoom{width:290px}
+.bc.fr.fz{width:290px;min-height:410px;display:grid;grid-template-columns:52px minmax(0,1fr);border-radius:16px;border-width:3px;cursor:default}
+.fz .fs{gap:6px;padding:8px 0}.fz .g{width:38px;height:38px;font-size:19px;border-width:2px}.fz .gx{height:48px;border-radius:19px}.fz .gx .ic{font-size:15px}
+.fz .fcl{font-size:15px;padding:4px 3px;min-width:34px;border-radius:6px}
+.fz .fn{font-size:19px;padding:7px 9px}.fz .fn .ic{font-size:20px}.fz .fnn{-webkit-line-clamp:3}
+.fz .fa{flex:0 0 170px}.fz .fty{font-size:13.5px;padding:4px 8px;border-left-width:6px}
+.fz .ftx{height:auto;display:block;font-size:14.5px;line-height:1.35;margin:7px;padding:7px 9px;border-radius:8px;flex:1}
+.fz .gm{top:6px;left:6px;height:24px;font-size:14px;border-radius:12px;padding:0 8px}.fz .zz{position:absolute;right:6px;top:4px;font-size:20px;font-style:normal}
+.fz .zmd{font-size:13px;color:#6a5aa8;margin-top:6px}.fz .zdm{font-size:13px;color:#d11a1a;font-weight:700;margin-top:4px}
+.fz .av{display:none}
+/* quadrada: casas do tabuleiro */
+.bc.fr.sq,.cell .bc.back.sq{flex:none;position:relative;width:calc(var(--cellh) - 8px);height:calc(var(--cellh) - 8px);min-height:0;border-radius:9px;border:2px solid #efe6cc;background:color-mix(in srgb,var(--nc) 45%,#222);display:block;margin:auto}
+.bc.fr.sq .g{position:absolute;width:22px;height:22px;font-size:13px;z-index:2}
+.sq .gc{top:3px;left:3px;background:var(--nc);color:#151515}.sq .gm{top:3px;right:3px}
+.sq .ga{bottom:3px;left:3px}.sq .gd{bottom:3px;right:3px}
+.sq .snm{display:none}
+.sq.noart .snm{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;position:absolute;left:3px;right:3px;top:50%;transform:translateY(-35%);text-align:center;font:500 11.5px/1.1 Oswald,sans-serif;color:#fff;background:rgba(0,0,0,.55);border-radius:4px;padding:2px 3px;z-index:1}
+.sq.noart .fph .ic{width:34%;height:34%;margin-top:-30%}
+.sq .zz{position:absolute;left:50%;bottom:3px;transform:translateX(-50%);font-size:15px;font-style:normal;z-index:2;text-shadow:0 0 3px #fff}
+.sq .av{position:absolute;left:50%;bottom:3px;transform:translateX(-50%);z-index:2}
+.sq.both .zz{transform:translateX(-120%)}.sq.both .av{transform:translateX(20%)}
+.sq .md{right:auto;left:50%;top:3px;bottom:auto;transform:translateX(-50%)}.sq .eg{left:50%;bottom:26px;transform:translateX(-50%)}
+.bc.fr.foe{border:3px solid var(--foe);box-shadow:0 0 0 1px #000,0 0 8px 1px rgba(255,42,42,.55)}
+.bc.fr.foe.sq .gc{background:#ffd6d6}
+.bc.fr.sel{box-shadow:0 0 0 3px var(--own)}.bc.fr.hla{box-shadow:0 0 0 3px var(--bad)}.bc.fr.hlo{box-shadow:0 0 0 3px var(--ok)}.bhand .bc.fr.ok{box-shadow:0 0 0 3px var(--ok)}
+.bc.fr.hid::before{content:"";position:absolute;inset:0;z-index:3;pointer-events:none;background:repeating-linear-gradient(45deg,rgba(255,255,255,.28) 0 6px,transparent 6px 12px)}
+.bc.fr.tap{opacity:.62}
+.bc.fr .g.gm,.bc.fr.sq .g.gm{width:auto;min-width:22px}
+/* campo de batalha por nação */
+.bboard.fld{position:relative;isolation:isolate;border-radius:12px;overflow:hidden;padding:4px}
+.bboard.fld::before,.bboard.fld::after{content:"";position:absolute;left:0;right:0;height:50%;z-index:-1;background-size:cover;background-position:center}
+.bboard.fld::before{top:0;background-image:linear-gradient(to bottom,rgba(0,0,0,var(--fdk)) 0,rgba(0,0,0,var(--fdk)) 78%,rgba(0,0,0,.92) 100%),var(--fop,linear-gradient(#21485a,#21485a))}
+.bboard.fld::after{bottom:0;background-image:linear-gradient(to top,rgba(0,0,0,var(--fdk)) 0,rgba(0,0,0,var(--fdk)) 78%,rgba(0,0,0,.92) 100%),var(--fme,linear-gradient(#4a4130,#4a4130))}
+.bboard.fld .cell.op{background:rgba(20,50,66,.28);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}.bboard.fld .cell.mine{background:rgba(80,68,44,.28);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
+.bboard.fld .rl{color:#e8e2d0;text-shadow:0 1px 2px #000}
+.fdk{display:flex;align-items:center;gap:6px;margin-top:6px}.fdk input{flex:1}
+@media(max-width:900px){:root{--cellh:78px;--pw:96px}.cell{min-height:var(--cellh);height:var(--cellh)}.bc.fr.sq .g{width:18px;height:18px;font-size:11px}.sq.noart .snm{font-size:10px}}
 </style></head><body>
 <header>
  <h1>Calamitas <span>Online · 0.5</span></h1>
@@ -210,9 +274,10 @@ img.art{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius
 <dialog id="dCode"><h3>Código do deck</h3><p class="small muted">Copie e mande para o seu irmão; ele importa em “Importar código”.</p><textarea id="codeTxt" readonly></textarea><div class="row" style="margin-top:8px"><button class="pri" id="codeCopy">Copiar</button><button id="codeX">Fechar</button></div></dialog>
 <dialog id="dAsk"><h3 id="askT"></h3><p id="askP"></p><div class="row"><button class="pri" id="askOk">Confirmar</button><button id="askX">Cancelar</button></div></dialog>
 <script>window.__dbReady=new Promise(r=>{addEventListener('calamitas-db-ready',()=>r(true),{once:true});setTimeout(()=>r(false),12000)});window.claude={use:async n=>{const ok=await window.__dbReady;return ok&&window.claude.__real?window.claude.use(n):null}};</script>
-<script type="module" src="firebase-shim.js?v=20261204b"></script>
-<script src="rules.js?v=20261204b"></script>
-<script src="app.js?v=20261204b"></script>
-<script src="engine.js?v=20261204b"></script>
-<script src="battle.js?v=20261204b"></script>
+<script type="module" src="firebase-shim.js?v=20261204f"></script>
+<script src="rules.js?v=20261204f"></script>
+<script src="app.js?v=20261204f"></script>
+<script src="engine.js?v=20261204f"></script>
+<script src="icons.js?v=20261204f"></script>
+<script src="battle.js?v=20261204f"></script>
 </body></html>

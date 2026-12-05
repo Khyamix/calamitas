@@ -26,7 +26,7 @@ input,select{font:inherit;font-size:16px;min-height:38px;padding:6px 10px;border
 .list{display:grid;gap:12px}
 .item{display:grid;grid-template-columns:240px 1fr;gap:14px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px}
 .item.bad{border-color:var(--bad)}.item.warn{border-color:var(--warn)}.item.ok{border-color:var(--ok)}
-.item canvas{width:240px;height:180px;border-radius:8px;background:#000;display:block}
+.item canvas{width:240px;height:180px;border-radius:8px;background:#000;display:block}.item canvas.wide{height:84px}
 .item .f{display:grid;gap:8px;align-content:start}
 .st{font-size:13px;font-weight:600}.st.bad{color:var(--bad)}.st.warn{color:var(--warn)}.st.ok{color:var(--ok)}
 .orig{font-size:12px;color:var(--muted);word-break:break-all}
@@ -44,7 +44,8 @@ input,select{font:inherit;font-size:16px;min-height:38px;padding:6px 10px;border
  <ol class="small" style="margin:0;padding-left:20px">
   <li>Arraste as imagens geradas (PNG, JPG ou WebP) para a área abaixo, quantas quiser.</li>
   <li>Para cada imagem, escolha a carta. Se o nome do arquivo já for o nome da carta, ela vem preenchida.</li>
-  <li>Ajuste o recorte com a barra, se a criatura ficar cortada. A imagem sai em 4:3, 600×450.</li>
+  <li>Ajuste o recorte com a barra, se a criatura ficar cortada. A arte de carta sai em 4:3, 600×450.</li>
+  <li>Para o fundo do tabuleiro, escolha <b>Campo de batalha — (nação)</b>. Ele sai panorâmico, 1600×560, e o site usa na metade do tabuleiro de quem joga com aquela nação. Mantenha o que importa na faixa do meio e as bordas mais escuras.</li>
   <li>Clique em <b>Baixar zip</b>. Dentro dele vem a pasta <code>art</code> com as imagens e o <code>index.json</code> já somado às artes que o site tem.</li>
   <li>No GitHub, abra a pasta <code>art</code>, clique em <i>Add file › Upload files</i>, arraste o conteúdo da pasta <code>art</code> do zip e confirme.</li>
  </ol>
@@ -59,17 +60,20 @@ input,select{font:inherit;font-size:16px;min-height:38px;padding:6px 10px;border
 </main>
 <datalist id="cards"></datalist>
 <script>
-const W=600,H=450,Q=0.84;
+const W=600,H=450,Q=0.84,FW=1600,FH=560,FQ=0.8;
+const dims=it=>it.card&&it.card.t==='Campo'?[FW,FH,FQ]:[W,H,Q];
 const $=s=>document.querySelector(s);
 const slug=n=>String(n).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 let CARDS=[],BY={},EXIST=new Set(),items=[],uid=0;
-function label(c){return `${c.n} — ${c.nat}${c.t==='Líder'?' (Líder)':''}`}
+function label(c){return c.t==='Campo'?c.n:`${c.n} — ${c.nat}${c.t==='Líder'?' (Líder)':''}`}
 async function init(){
  try{const d=await (await fetch('data.json',{cache:'no-cache'})).json();
   const seen=new Set();
   for(const c of d.cards){const s=slug(c.n);if(seen.has(s))continue;seen.add(s);CARDS.push({n:c.n,nat:c.nat,t:c.t,s})}
   for(const l of d.leaders||[]){const s=slug(l.n);if(seen.has(s))continue;seen.add(s);CARDS.push({n:l.n,nat:l.nat,t:'Líder',s})}
   CARDS.sort((a,b)=>a.n.localeCompare(b.n,'pt'));
+  const nats=[...new Set(d.cards.map(c=>c.nat).filter(n=>n&&n!=='Neutro'&&n!=='Rebelde'))].sort((a,b)=>a.localeCompare(b,'pt'));
+  for(const n of nats){const s='campo-'+slug(n);CARDS.push({n:'Campo de batalha — '+n,nat:n,t:'Campo',s})}
   for(const c of CARDS){BY[label(c)]=c;BY[c.s]=c;BY[c.n.toLowerCase()]=c}
   $('#cards').innerHTML=CARDS.map(c=>`<option value="${esc(label(c))}">`).join('');
  }catch(e){$('#status').textContent='Não consegui ler data.json. Abra esta página pelo site (github.io).';return}
@@ -82,20 +86,20 @@ function addFiles(files){for(const f of files){if(!f.type.startsWith('image/'))c
  const it={id:++uid,file:f,img:null,card:guess(f.name),pos:.5};items.push(it);
  const url=URL.createObjectURL(f);const im=new Image();im.onload=()=>{it.img=im;draw(it)};im.src=url}
  render()}
-function cropRect(it){const iw=it.img.naturalWidth,ih=it.img.naturalHeight;
+function cropRect(it){const iw=it.img.naturalWidth,ih=it.img.naturalHeight;const[W,H]=dims(it);
  if(iw/ih>W/H){const cw=ih*W/H;return{sx:(iw-cw)*it.pos,sy:0,sw:cw,sh:ih,axis:'x'}}
  const ch=iw*H/W;return{sx:0,sy:(ih-ch)*it.pos,sw:iw,sh:ch,axis:'y'}}
-function draw(it){const cv=document.getElementById('cv'+it.id);if(!cv||!it.img)return;cv.width=W;cv.height=H;
+function draw(it){const cv=document.getElementById('cv'+it.id);if(!cv||!it.img)return;const[W,H]=dims(it);cv.width=W;cv.height=H;cv.classList.toggle('wide',W/H>2);
  const r=cropRect(it);const g=cv.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(it.img,r.sx,r.sy,r.sw,r.sh,0,0,W,H);
  const sl=document.getElementById('sl'+it.id);if(sl){const lab=document.getElementById('sll'+it.id);lab.textContent=r.axis==='x'?'Recorte (esquerda ↔ direita)':'Recorte (cima ↕ baixo)'}}
 function stateOf(it){if(!it.card)return['bad','Escolha a carta.'];
  const dup=items.filter(x=>x.card&&x.card.s===it.card.s).length>1;if(dup)return['bad','Outra imagem desta sessão já usa esta carta.'];
  if(EXIST.has(it.card.s))return['warn',`Vai substituir a arte que já existe (${it.card.s}.jpg).`];
- return['ok',`Arquivo: ${it.card.s}.jpg`]}
+ return['ok',`Arquivo: ${it.card.s}.jpg${it.card.t==='Campo'?' · campo de batalha, 1600×560':''}`]}
 function render(){const L=$('#list');
  L.innerHTML=items.map(it=>`<div class="item" id="it${it.id}"><canvas id="cv${it.id}"></canvas><div class="f">
   <div class="orig">${esc(it.file.name)}</div>
-  <label class="small">Carta<input list="cards" data-card="${it.id}" value="${it.card?esc(label(it.card)):''}" placeholder="Digite parte do nome…"></label>
+  <label class="small">Carta ou campo de batalha<input list="cards" data-card="${it.id}" value="${it.card?esc(label(it.card)):''}" placeholder="Digite parte do nome…"></label>
   <label class="small"><span id="sll${it.id}">Recorte</span><input type="range" min="0" max="1" step="0.01" value="${it.pos}" data-pos="${it.id}" id="sl${it.id}"></label>
   <div class="st" id="st${it.id}"></div>
   <div><button data-rm="${it.id}">Remover</button></div></div></div>`).join('');
@@ -104,7 +108,7 @@ function refresh(){let ok=0;for(const it of items){const[c,t]=stateOf(it);const 
  const bad=items.length-ok;$('#dl').disabled=!items.length||bad>0;
  $('#sum').textContent=items.length?`${items.length} imagem(ns) · ${ok} pronta(s)${bad?` · ${bad} com problema`:''}`:'Nenhuma imagem ainda.';renderNat()}
 function renderNat(){if(!CARDS.length)return;const all=new Set([...EXIST,...items.filter(i=>i.card).map(i=>i.card.s)]);const by={};
- for(const c of CARDS){const n=by[c.nat]||(by[c.nat]={t:0,a:0});n.t++;if(all.has(c.s))n.a++}
+ for(const c of CARDS){if(c.t==='Campo')continue;const n=by[c.nat]||(by[c.nat]={t:0,a:0});n.t++;if(all.has(c.s))n.a++}
  $('#nat').innerHTML=Object.entries(by).sort((a,b)=>a[0].localeCompare(b[0],'pt')).map(([k,v])=>`<div><b>${esc(k)}</b> ${v.a}/${v.t}<div class="bar"><i style="width:${Math.round(100*v.a/v.t)}%"></i></div></div>`).join('')}
 document.addEventListener('input',e=>{const t=e.target;
  if(t.dataset.card){const it=items.find(x=>x.id==t.dataset.card);const v=t.value.trim();it.card=BY[v]||BY[v.toLowerCase()]||BY[slug(v)]||null;refresh()}
@@ -117,7 +121,7 @@ drop.addEventListener('drop',e=>addFiles(e.dataTransfer.files));
 $('#clear').onclick=()=>{items=[];render()};
 $('#dl').onclick=async()=>{const btn=$('#dl');btn.disabled=true;btn.textContent='Gerando…';
  try{const zip=new JSZip();const dir=zip.folder('art');const names=new Set(EXIST);
-  for(const it of items){if(!it.img||!it.card)continue;const cv=document.createElement('canvas');cv.width=W;cv.height=H;const r=cropRect(it);
+  for(const it of items){if(!it.img||!it.card)continue;const[W,H,Q]=dims(it);const cv=document.createElement('canvas');cv.width=W;cv.height=H;const r=cropRect(it);
    const g=cv.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(it.img,r.sx,r.sy,r.sw,r.sh,0,0,W,H);
    const blob=await new Promise(res=>cv.toBlob(res,'image/jpeg',Q));dir.file(it.card.s+'.jpg',blob);names.add(it.card.s)}
   dir.file('index.json',JSON.stringify([...names].sort()));
