@@ -9,7 +9,7 @@ function meleeReach(dr,dc){return OPT.adj==='col'?(dc===0&&dr===1):OPT.adj==='or
 
 function parseCost(s){let R=0,D=0;if(!s||s==='-'||s==='None')return{R,D};for(const part of String(s).split(';')){const m=part.trim().match(/^(\d*)([RD])$/);if(m){const n=+(m[1]||1);if(m[2]==='R')R+=n;else D+=n}}return{R,D}}
 function kwOf(c){const t=(c.h||'').toLowerCase();const num=re=>{const m=t.match(re);return m?+m[1]:0};const inim=t.match(/inimigo (\S+) (\d)/);
- return{voar:/\bvoar\b/.test(t)&&!/ganha (habilidade de )?voar|perde a habilidade/.test(t),alcance:/longo alcance/.test(t)?0:num(/alcance (\d)/),longo:/longo alcance/.test(t)&&c.t==='Unidade',antecip:/antecipa/.test(t)&&c.t==='Unidade',inic:/iniciativa/.test(t)&&c.t!=='Tática',escudo:num(/escudo (\d)/),
+ return{voar:/\bvoar\b/.test(t)&&!/ganha (habilidade de )?voar|perde a habilidade/.test(t),alcance:/longo alcance/.test(t)?0:(/\balcance\b/.test(t)&&c.t==='Unidade'?(num(/alcance (\d)/)||1):0),longo:/longo alcance/.test(t)&&c.t==='Unidade',antecip:/antecipa/.test(t)&&c.t==='Unidade',inic:/iniciativa/.test(t)&&c.t!=='Tática',escudo:num(/escudo (\d)/),
  veneno:num(/veneno (\d)/),atropelar:/^atropelar|; ?atropelar/.test(t),sangue:/sangue na [áa]gua/.test(t),aquatico:/aqu[áa]tico/.test(t),rasante:/rasante/.test(t),
  tocaia:/tocaia/.test(t),segundo:/segundo f[ôo]lego/.test(t),contra:/contra[- ]ataque/.test(t)?(num(/contra[- ]ataque (\d)/)||2):0,defensor:/defensor/.test(t)&&c.t==='Unidade',cerco:/cerco/.test(t)&&c.t!=='Tática'?(num(/cerco (\d)/)||1):0,
  ecdise:/ecdise/.test(t),barreira:/barreira/.test(t)&&c.t==='Construção',onboard:/pode ser colocada no tabuleiro/.test(t),antiaereo:/anti-?a[ée]reo/.test(t),
@@ -133,7 +133,7 @@ function onDeath(u,killer){const p=u.owner,opp=1-p;
 
 // ----- ataque -----
 function voarOk(a,t){if(OPT.voar==='mob'||OPT.voar==='mob2')return true;return!hasK(t,'voar')||hasK(a,'voar')||a.kw.alcance||hasK(a,'alcance')||a.kw.longo||hasK(a,'longo')||a.kw.antiaereo||hasK(a,'sniper')}
-function reachOk(a,t){if(hasK(a,'sniper'))return true;if(a.kw.longo||hasK(a,'longo'))return t.loc==='board';
+function reachOk(a,t){if(hasK(a,'sniper'))return true;if(a.kw.longo||hasK(a,'longo')){if(t.loc==='board')return true;if(t.loc==='base'&&a.loc==='board'){const o=1-a.owner;return ownRows(o).includes(a.r)}return false}
  const opp=1-a.owner;if(t.loc==='base')return a.loc==='board'&&a.r===rearRow(opp);
  if(a.loc==='base')return isUnit(a)&&t.r===rearRow(a.owner);
  const dr=Math.abs(a.r-t.r),dc=Math.abs(a.col-t.col);const al=Math.max(a.kw.alcance,kwN(a,'alcance'));return al?dc<=al:meleeReach(dr,dc)}
@@ -175,12 +175,12 @@ function combat(a,t,opts={}){reveal(a);
  const exl=(t.name==='Exelentus'&&!a.isLeader)?3:0;if(exl)t.tD+=exl;
  const va=kwN(a,'veneno'),vt=kwN(t,'veneno');
  if(va&&isUnit(t)){t.tA-=va;t.tD-=va}
- if(vt&&isUnit(a)){a.tA-=vt;a.tD-=vt}
+ if(vt&&isUnit(a)&&canStrikeBack(t,a)){a.tA-=vt;a.tD-=vt}
  checkDeaths();if(!alive(a)||!alive(t))return;
  let defX=0;if(t.kw.defensor){defX=atk(t);t.tA-=defX;t.tD+=defX}
  let A=atk(a)+(hasSangue(a)&&t.dmg>0&&isUnit(t)?2:0);
- if(a.name==='Língua Afiada'&&hasK(t,'voar'))A+=2;if((OPT.voar==='mob'||OPT.voar==='mob2')&&a.kw.antiaereo&&hasK(t,'voar'))A+=2;
- const back=!opts.noBack&&canStrikeBack(t,a);let B=back?atk(t)+(atk(t)>0?kwN(t,'contra'):0):0;if(t.name==='Língua Afiada'&&hasK(a,'voar'))B+=2;if((OPT.voar==='mob'||OPT.voar==='mob2')&&back&&t.kw.antiaereo&&hasK(a,'voar'))B+=2;
+ if(a.name==='Língua Afiada'&&hasK(t,'voar'))A+=2;if(t.isLeader&&A>0)A+=kwN(a,'critico');const hunt=x=>x.isLeader||/her[óo]i/i.test(x.c.cat||'');if(a.name==='Caçador de Recompensas'&&hunt(t))A+=2;if((OPT.voar==='mob'||OPT.voar==='mob2')&&a.kw.antiaereo&&hasK(t,'voar'))A+=2;
+ const back=!opts.noBack&&canStrikeBack(t,a);let B=back?atk(t)+(atk(t)>0?kwN(t,'contra'):0):0;if(t.name==='Língua Afiada'&&hasK(a,'voar'))B+=2;if(back&&t.name==='Caçador de Recompensas'&&hunt(a))B+=2;if((OPT.voar==='mob'||OPT.voar==='mob2')&&back&&t.kw.antiaereo&&hasK(a,'voar'))B+=2;
  const aFirst=hasK(a,'inic')&&!hasK(t,'inic'),tFirst=hasK(t,'inic')&&!hasK(a,'inic')&&back;let over=0;
  const hitT=()=>{const rem=Math.max(0,remaining(t));const d=dealDamage(a,t,A);if(t.dmg>=dfn(t))over=Math.max(0,d-rem)};
  const hitA=()=>{if(B>0)dealDamage(t,a,B)};
@@ -258,6 +258,7 @@ const MODS={'Garra de Aço':{a:1,kw:{cerco:1}},'Essas Botas!':{a:2,kw:{atropelar
  'Impulso de Força':{a:2},'Impulso de Defesa':{d:2},'Impulso de Velocidade':{kw:{inic:true}},'Pernas Robustas':{kw:{atropelar:true}},'Membros Elásticos':{kw:{alcance:1}},'Megamutação':{a:2,d:2},
  'Adaga Envenenada':{kw:{veneno:1}},'Concha Implantada':{d:0,kw:{escudo:1},cond:u=>u.c.nat==='Moluscos'},'Coroa de Tentáculos':{kw:{multi:true}},'Armadura de Concha':{d:1},'Pulmão Adaptado':{a:1,d:1}};
 const FX={
+ 'Mercado Negro':{t:null,play:(p,u)=>{const P=G.p[p];const top=P.deck.slice(-3).reverse();if(!top.length)return;if(typeof window!=='undefined'&&window.__calTop){window.__calTop(p,top)}else{P.deck.splice(P.deck.length-top.length);const k=top.shift();const x=mk(k,p);x.loc='hand';P.hand.push(x);P.deck.unshift(...top);log(`${P.name} fica com 1 carta do Mercado Negro.`)}}},
  'Arrastão':{t:'row',play:(p,u,t)=>{for(const x of boardCards(1-p).filter(x=>x.r===t.row&&isUnit(x)))dealDamage(u,x,1)}},
  'Descarga Elétrica':{t:'enemyUnit',play:(p,u,t)=>{dealDamage(null,t,3);if(units(p).some(x=>x.c.cl==='Gymnotus'))for(const x of orthAdjUnits(t,1-p))dealDamage(null,x,1)}},
  'Isca de Sangue':{t:'enemyUnit',play:(p,u,t)=>{dealDamage(null,t,1);for(const x of units(p))if(hasSangue(x))x.tA+=1}},
@@ -317,7 +318,8 @@ function canPlay(p,u){const P=G.p[p];if(G.over||G.turn!==p||u.c.t==='Recurso'||u
  if(needsTarget(u)&&needsTarget(u)!=='place'&&needsTarget(u)!=='row'&&!validTargets(p,u).length)return false;
  return P.actions>=1&&canAfford(p,u)&&!uniqueBlocked(p,u)}
 function spawnLarvae(p,n,cl){for(let i=0;i<n;i++){if(OPT.grupoLarva){const ex=boardCards(p).find(x=>x.name==='Larva ('+(cl||'Formicus')+')'&&(x.grp||1)<3);if(ex){ex.cnt++;ex.grp=(ex.grp||1)+1;continue}}const x=token('Larva ('+(cl||'Formicus')+')',p,1,1,{nat:'Insetos',cl:cl||'Formicus',cat:'Ficha'});const cs=placementCells(p,x);if(cs.length)placeOnBoard(x,cs[0].r,cs[0].c);else{x.loc='base';G.p[p].base.push(x)}}log(`${G.p[p].name} cria ${n} ficha(s) Larva.`)}
-function onEnter(p,u){if(u.kw.eclosao)spawnLarvae(p,u.kw.eclosao,u.c.cl);if(u.name==='Barreira de Energia'&&u.loc==='board'){const x=token('Campo de Energia',p,0,2,{t:'Construção',cl:'',cat:'Ficha',h:'Barreira. Não vai para o cemitério.',nat:'Humanos'});const cs=placementCells(p,x).filter(c=>Math.abs(c.r-u.r)+Math.abs(c.c-u.col)===1);if(cs.length>1&&typeof window!=='undefined'&&window.__calPlace){window.__calPlace(p,x,cs,u)}else if(cs.length){placeOnBoard(x,cs[0].r,cs[0].c);x.fresh=true;log(`${G.p[p].name} cria um Campo de Energia 0/2 ao lado da Barreira.`)}else{UID--;log('Barreira de Energia: sem casa vazia adjacente para o Campo de Energia.')}}if(u.name==='Kraken, Soberano dos Oito')discardChoice(1-p,2);
+function onEnter(p,u){if(u.name==='Batedor Desertor'){const o=G.p[1-p];const top=o.deck[o.deck.length-1];log(`${G.p[p].name}: Batedor Desertor olha a carta do topo do deck de ${o.name}.`);if(top&&typeof window!=='undefined'&&window.__calShow)window.__calShow(p,'Topo do deck do adversário',[top])}
+ if(u.kw.eclosao)spawnLarvae(p,u.kw.eclosao,u.c.cl);if(u.name==='Barreira de Energia'&&u.loc==='board'){const x=token('Campo de Energia',p,0,2,{t:'Construção',cl:'',cat:'Ficha',h:'Barreira. Não vai para o cemitério.',nat:'Humanos'});const cs=placementCells(p,x).filter(c=>Math.abs(c.r-u.r)+Math.abs(c.c-u.col)===1);if(cs.length>1&&typeof window!=='undefined'&&window.__calPlace){window.__calPlace(p,x,cs,u)}else if(cs.length){placeOnBoard(x,cs[0].r,cs[0].c);x.fresh=true;log(`${G.p[p].name} cria um Campo de Energia 0/2 ao lado da Barreira.`)}else{UID--;log('Barreira de Energia: sem casa vazia adjacente para o Campo de Energia.')}}if(u.name==='Kraken, Soberano dos Oito')discardChoice(1-p,2);
  if(hasDoc(1-p,'Informante Infiltrado')&&(isUnit(u)||u.c.t==='Construção'))hurtPlayer(p,1,null);
  if(isUnit(u))G.p[p].playedUnit=true}
 function playCard(p,u,target,disc,opts={}){const P=G.p[p];if(!canPlay(p,u))return false;const k=target&&target.base?baseCost(u):u.cost;if(!canAffordK(p,k))return false;if(k.D>(disc||[]).length)return false;
@@ -333,6 +335,7 @@ function playCard(p,u,target,disc,opts={}){const P=G.p[p];if(!canPlay(p,u))retur
 // ----- habilidades ativadas -----
 // tap: vira; cost {R,D}; t: alvo; use(u,t)
 const AB={
+ 'Acampamento Rebelde':{label:'Ativar: crie 1 ficha Desertor 1/1 na base (máx. 2)',tap:1,cond:u=>[...G.p[u.owner].base,...boardCards(u.owner)].filter(x=>x.name==='Desertor').length<2,use:u=>{const P=G.p[u.owner];const x=token('Desertor',u.owner,1,1,{nat:'Rebelde',cl:'Desertor',cat:'Ficha'});x.loc='base';x.fresh=true;P.base.push(x);log(`${P.name}: Acampamento Rebelde cria 1 ficha Desertor na base.`)}},
  'Grande Poraquê':{label:'Ativar: 2 de dano nos inimigos adjacentes',tap:1,board:1,use:u=>{for(const x of orthAdjUnits(u,1-u.owner))dealDamage(null,x,2)}},
  'Poraquê Gerador':{label:'Ativar: 2 de dano (até 1 coluna)',tap:1,board:1,t:'enemyUnit',f:(u,x)=>Math.abs(x.col-u.col)<=1,use:(u,t)=>dealDamage(null,t,2)},
  'Catapulta de Conchas':{label:'1R, Ativar: 2 de dano no tabuleiro',tap:1,R:1,t:'enemyAny',use:(u,t)=>dealDamage(u,t,2)},

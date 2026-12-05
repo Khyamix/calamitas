@@ -70,6 +70,7 @@ async function init(){
  try{const d=await (await fetch('data.json',{cache:'no-cache'})).json();
   const seen=new Set();
   for(const c of d.cards){const s=slug(c.n);if(seen.has(s))continue;seen.add(s);CARDS.push({n:c.n,nat:c.nat,t:c.t,s})}
+  for(const c of Object.values(d.basic||{})){const s=slug(c.n);if(seen.has(s))continue;seen.add(s);CARDS.push({n:c.n,nat:c.nat,t:'Recurso Básico',s})}
   for(const l of d.leaders||[]){const s=slug(l.n);if(seen.has(s))continue;seen.add(s);CARDS.push({n:l.n,nat:l.nat,t:'Líder',s})}
   CARDS.sort((a,b)=>a.n.localeCompare(b.n,'pt'));
   const nats=[...new Set(d.cards.map(c=>c.nat).filter(n=>n&&n!=='Neutro'&&n!=='Rebelde'))].sort((a,b)=>a.localeCompare(b,'pt'));
