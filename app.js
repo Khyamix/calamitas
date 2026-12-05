@@ -4,7 +4,7 @@ const R=window.CalRules;
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let D=null, STARTERS={};
-const S={decks:{}, cur:null, curId:null, dirty:false, store:'none', uid:null, db:null, f:{q:'',types:new Set(),cost:'',kw:'',sort:'cost',inDeck:false}};
+const S={decks:{}, cur:null, curId:null, dirty:false, store:'none', uid:null, db:null, f:{q:'',types:new Set(),cost:'',kw:'',sort:'cost',inDeck:false,reb:false}};
 
 /* ---------- utilidades de UI ---------- */
 function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',2200);}
@@ -92,7 +92,7 @@ function setQty(name,q){const c=D.byName[name]; if(!S.cur||!c) return; q=Math.ma
 
 function filtered(){
  const f=S.f, q=f.q.trim().toLowerCase(), nat=S.cur?S.cur.nat:null;
- let L=D.cards.filter(c=>!nat||c.nat===nat||c.nat==='Rebelde');
+ let L=D.cards.filter(c=>c.nat==='Rebelde'?(f.reb||(S.cur&&S.cur.cards[c.n])):(!nat||c.nat===nat));
  if(f.inDeck&&S.cur) L=L.filter(c=>S.cur.cards[c.n]);
  if(f.types.size) L=L.filter(c=>f.types.has(c.t));
  if(f.cost){L=L.filter(c=>{const k=c.cost; if(f.cost==='D') return k.d>0; if(f.cost==='R') return k.r>0&&!k.d; const n=+f.cost; return n>=5?k.tot>=5:k.tot===n;});}
@@ -113,7 +113,7 @@ function cardHtml(c){
  return `<div class="card ${q?'in':''}" style="${nc(c.nat)}" data-card="${esc(c.n)}" tabindex="0">
  <div class="hd"><span class="nm">${esc(c.n)}</span><span class="cost">${costHtml(c)}</span></div>
  <div class="meta"><span class="tbadge" style="--tc:${R.TYPECOL[c.t]||'#666'}">${esc(c.t)}</span> ${c.cl?'<b>'+esc(c.cl)+'</b>':''}${c.cat?' · '+esc(c.cat):''}</div>
- ${artHTML(c.n,'g')}${c.h?`<div class="tx">${kwHtml(c.h)}</div>`:''}
+ ${artHTML(c.n,'g')||(window.CalIcons?`<div class="artph g" style="--nc:${R.NATCOL[c.nat]||'#999'}">${CalIcons.emblem(c.nat)}<small>arte em breve</small></div>`:'')}${c.h?`<div class="tx">${kwHtml(c.h)}</div>`:''}
  <div class="ft">${stat}${S.cur?`<span class="qty"><button data-q="-1" aria-label="Tirar uma">−</button><b>${q}</b><button data-q="1" aria-label="Pôr uma" ${q>=mx?'disabled':''}>+</button></span>`:''}</div></div>`;
 }
 function renderList(){
@@ -209,6 +209,7 @@ function bind(){
  $('#fKw').onchange=e=>{S.f.kw=e.target.value;renderList();};
  $('#fSort').onchange=e=>{S.f.sort=e.target.value;renderList();};
  $('#fIn').onchange=e=>{S.f.inDeck=e.target.checked;renderList();};
+ $('#fReb').onchange=e=>{S.f.reb=e.target.checked;renderList();};
  // cartas: clique adiciona, botões +/−, clique direito remove
  $('#list').addEventListener('click',e=>{const card=e.target.closest('[data-card]');if(!card||!S.cur)return;if(e.target.closest('[data-kw]')&&matchMedia('(hover:none)').matches)return;
   const n=card.dataset.card, b=e.target.closest('button[data-q]'); setQty(n,(S.cur.cards[n]||0)+(b?+b.dataset.q:1));});
