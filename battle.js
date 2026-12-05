@@ -170,7 +170,7 @@ function frameHTML(u,mode,o={}){const c=u.c,me=ME(),isU=(c.t==='Unidade'||c.t===
  const mk=S.mk?`<i class="g gm" title="Marcadores permanentes">${S.mk}</i>`:'';
  const md=u.mods&&u.mods.length?`<i class="md" title="${esc(u.mods.map(m=>m.name).join(', '))}">+${u.mods.length} mod</i>`:'';
  const eg=u.eggs?`<i class="eg">ovos ${u.eggs}</i>`:'';
- const att=`data-uid="${u.uid}" style="--nc:${NATCOL[c.nat]||'#999'};--tc:${TYPECOL[c.t]||'#777'}"`;
+ const att=`data-uid="${u.uid}" style="--nc:${NATCOL[c.nat]||'#999'};--ec:${(R.ENCOL||{})[c.nat]||NATCOL[c.nat]||'#999'};--tc:${TYPECOL[c.t]||'#777'}"`;
  if(mode==='sq'){const k=u.cost||{};
   return`<div class="${cls.join(' ')}" ${att} title="${esc(c.n)}">${art}<span class="snm">${esc(c.n)}</span>
   <i class="g gc">${k.R||k.D||0}</i>${mk}${st?`<i class="g ga ${st.ac}">${st.a}</i><i class="g gd ${st.dc}">${st.d}</i>`:''}${zz}${S.act}${md}${eg}</div>`}

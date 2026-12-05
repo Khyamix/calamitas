@@ -1,7 +1,8 @@
 /* Calamitas — regras de montagem e utilidades puras (sem DOM). Funciona no navegador e no node. */
 (function(G){
 const NATS=['Humanos','Mutantes','Mamíferos','Répteis','Insetos','Aves','Aracnídeos','Anfíbios','Peixes','Moluscos','Crustáceos'];
-const NATCOL={'Peixes':'#6897d7','Crustáceos':'#dd7cae','Mamíferos':'#99c175','Insetos':'#afa181','Répteis':'#cfa761','Aves':'#7fc6e6','Humanos':'#ff9999','Mutantes':'#e29363','Aracnídeos':'#a9a9a9','Anfíbios':'#5fd3cf','Moluscos':'#d8d39a','Rebelde':'#888','Neutro':'#888'};
+const NATCOL={'Peixes':'#6090D8','Crustáceos':'#E070A0','Mamíferos':'#A3D070','Insetos':'#B8A477','Répteis':'#93A35A','Aves':'#B3EEFF','Humanos':'#FF8C8C','Mutantes':'#E08550','Aracnídeos':'#B4B4B4','Anfíbios':'#77EEE8','Moluscos':'#F5F2C8','Rebelde':'#999999','Neutro':'#999999'};
+const ENCOL={'Peixes':'#2277FF','Crustáceos':'#FF4499','Mamíferos':'#74CC3A','Insetos':'#E8B000','Répteis':'#B5A642','Aves':'#45CCFF','Humanos':'#FF3D3D','Mutantes':'#FF7700','Aracnídeos':'#B09CFF','Anfíbios':'#00E5F0','Moluscos':'#E3D9A0','Rebelde':'#A0A0A0','Neutro':'#A0A0A0'};
 const TYPES=['Unidade','Construção','Modificação','Doutrina','Tática','Reação','Armadilha','Recurso'];
 const TYPECOL={'Unidade':'#b4533c','Construção':'#7a6a55','Modificação':'#6a5aa8','Doutrina':'#2f7f8a','Tática':'#c0742a','Reação':'#3a7d44','Armadilha':'#8a3b6b','Recurso':'#a08a1e','Líder':'#333'};
 const RULES={min:40,max:60,copies:3,basicMin:8,basicMax:10,basicDefault:10};
@@ -83,6 +84,6 @@ function decode(code){
  return {name:String(o.n||'Deck importado').slice(0,60),nat:o.x,leader:String(o.l||''),terr:String(o.t||''),basic:Number.isInteger(o.b)?o.b:RULES.basicDefault,cards,updated:Date.now()};
 }
 
-const API={migrate,NATS,NATCOL,TYPES,TYPECOL,RULES,parseCost,prepare,kwsIn,newDeck,total,validate,cardOk,maxCopies,stats,encode,decode};
+const API={migrate,NATS,NATCOL,ENCOL,TYPES,TYPECOL,RULES,parseCost,prepare,kwsIn,newDeck,total,validate,cardOk,maxCopies,stats,encode,decode};
 if(typeof module!=='undefined') module.exports=API; else G.CalRules=API;
 })(typeof window!=='undefined'?window:globalThis);

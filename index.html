@@ -220,7 +220,7 @@ img.art{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius
 .sq.both .zz{transform:translateX(-120%)}.sq.both .av{transform:translateX(20%)}
 .sq .md{right:auto;left:50%;top:3px;bottom:auto;transform:translateX(-50%)}.sq .eg{left:50%;bottom:26px;transform:translateX(-50%)}
 .bc.fr.foe{border:3px solid var(--foe);box-shadow:0 0 0 1px #000,0 0 8px 1px rgba(255,42,42,.55)}
-.bc.fr.foe.sq .gc{background:#ffd6d6}
+
 .bc.fr.sel{box-shadow:0 0 0 3px var(--own)}.bc.fr.hla{box-shadow:0 0 0 3px var(--bad)}.bc.fr.hlo{box-shadow:0 0 0 3px var(--ok)}.bhand .bc.fr.ok{box-shadow:0 0 0 3px var(--ok)}
 .bc.fr.hid::before{content:"";position:absolute;inset:0;z-index:3;pointer-events:none;background:repeating-linear-gradient(45deg,rgba(255,255,255,.28) 0 6px,transparent 6px 12px)}
 .bc.fr.tap{opacity:.62}
@@ -234,6 +234,15 @@ img.art{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius
 .bboard.fld .rl{color:#e8e2d0;text-shadow:0 1px 2px #000}
 .fdk{display:flex;align-items:center;gap:6px;margin-top:6px}.fdk input{flex:1}
 @media(max-width:900px){:root{--cellh:78px;--pw:96px}.cell{min-height:var(--cellh);height:var(--cellh)}.bc.fr.sq .g{width:18px;height:18px;font-size:11px}.sq.noart .snm{font-size:10px}}
+
+/* símbolos desenhados (simbolos/*.svg) */
+.bc.fr img.ic{width:1em;height:1em;object-fit:contain;flex:none;display:block}
+.bc.fr .gr{background:var(--ec);color:#151515}
+.bc.fr .gdc{background:#F4EFE2;color:#1b1b1b;border-color:#1b1b1b}
+.bc.fr .gx img.ic{font-size:11px}.fz .gx img.ic{font-size:17px}
+.fr .fn img.im{font-size:17px;margin-top:-1px}.fz .fn img.im{font-size:28px}
+.bc.fr .fph img.ic{width:48%;height:48%}.sq.noart .fph img.ic{width:40%;height:40%;margin-top:-28%}
+.sq .gc{background:var(--ec)}
 </style></head><body>
 <header>
  <h1>Calamitas <span>Online · 0.5</span></h1>
@@ -274,10 +283,10 @@ img.art{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius
 <dialog id="dCode"><h3>Código do deck</h3><p class="small muted">Copie e mande para o seu irmão; ele importa em “Importar código”.</p><textarea id="codeTxt" readonly></textarea><div class="row" style="margin-top:8px"><button class="pri" id="codeCopy">Copiar</button><button id="codeX">Fechar</button></div></dialog>
 <dialog id="dAsk"><h3 id="askT"></h3><p id="askP"></p><div class="row"><button class="pri" id="askOk">Confirmar</button><button id="askX">Cancelar</button></div></dialog>
 <script>window.__dbReady=new Promise(r=>{addEventListener('calamitas-db-ready',()=>r(true),{once:true});setTimeout(()=>r(false),12000)});window.claude={use:async n=>{const ok=await window.__dbReady;return ok&&window.claude.__real?window.claude.use(n):null}};</script>
-<script type="module" src="firebase-shim.js?v=20261204g"></script>
-<script src="rules.js?v=20261204g"></script>
-<script src="app.js?v=20261204g"></script>
-<script src="engine.js?v=20261204g"></script>
-<script src="icons.js?v=20261204g"></script>
-<script src="battle.js?v=20261204g"></script>
+<script type="module" src="firebase-shim.js?v=20261204h"></script>
+<script src="rules.js?v=20261204h"></script>
+<script src="app.js?v=20261204h"></script>
+<script src="engine.js?v=20261204h"></script>
+<script src="icons.js?v=20261204h"></script>
+<script src="battle.js?v=20261204h"></script>
 </body></html>
