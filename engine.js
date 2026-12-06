@@ -155,7 +155,7 @@ function tryRegen(u){if(!canRegen(u))return false;G.regenAsk=G.regenAsk||[];if(!
 function doRegen(u,yes){G.regenAsk=(G.regenAsk||[]).filter(x=>x!==u.uid);if(!G.regenAsk.length)G.regenAsk=null;if(!alive(u))return;if(yes&&canRegen(u)){payR(u.owner,u.kw.regen);u.dmg=dfn(u)-1;u.regenUsedTurn=G.turnNo;log(`${u.name} regenera (paga ${u.kw.regen}R) e fica com 1 de Defesa.`)}else{u.regenNo=true;log(`${G.p[u.owner].name} não regenera ${u.name}.`);checkDeaths();u.regenNo=false}}
 function hurtPlayer(p,n,src){if(n<=0)return;const L0=leaderOf(p);if(G.p[p].leader){if(L0){L0.dmg+=n;log(`${L0.name} (Líder de ${G.p[p].name}) sofre ${n} de dano${src?` de ${src.name}`:''} (vida ${lifeOf(p)}).`);checkDeaths()}return}G.p[p].life-=n;log(`${G.p[p].name} sofre ${n} de dano${src?` de ${src.name}`:''} (vida ${G.p[p].life}).`);checkWin()}
 function healPlayer(p,n){const P=G.p[p];if(P.leader){const L=leaderOf(p);if(L&&L.dmg>0){const h=Math.min(n,L.dmg);L.dmg-=h;log(`${L.name} recupera ${h} de vida (vida ${lifeOf(p)}).`)}return}const before=P.life;P.life=Math.min(30,P.life+n);if(P.life>before)log(`${P.name} ganha ${P.life-before} de vida (vida ${P.life}).`)}
-function checkWin(){for(const i of[0,1])if(G.p[i].life<=0&&!G.over){G.over={winner:1-i};log(`${G.p[1-i].name} venceu!`)}}
+function checkWin(){if(G.over)return;const z=[0,1].filter(i=>G.p[i].life<=0);if(z.length===2){G.over={winner:-1};log('Os dois jogadores chegaram a 0: empate!')}else if(z.length){G.over={winner:1-z[0]};log(`${G.p[1-z[0]].name} venceu!`)}}
 function onDeath(u,killer){const p=u.owner,opp=1-p;
  if(hasDoc(p,'Ciclo da Vida'))draw(G.p[p]);
  if(hasDoc(p,'Retribuição Dolorosa')&&killer&&killer.owner===opp)hurtPlayer(opp,1,null);
