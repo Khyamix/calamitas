@@ -127,15 +127,15 @@ async function openGame(code,quiet){
 /* ---------- consultas de interface ---------- */
 const ME=()=>B.me, OPP=()=>1-B.me;
 function findU(uid){if(!G)return null;return units0().find(u=>u.uid===uid)||null}
-function myTurn(){return G&&G.phase==='play'&&!G.over&&G.turn===ME()&&!G.pending&&!G.trapAsk}
+function myTurn(){return G&&G.phase==='play'&&!G.over&&G.turn===ME()&&!G.pending&&!G.trapAsk&&!G.resp&&!G.manualDue}
 const hiddenFor=u=>u.hidden&&u.owner!==ME();
 function costTxt(u){const k=u.cost;const a=[];if(k.D)a.push(k.D+'D');if(k.R)a.push(k.R+'R');return a.join(' ')||'–'}
 function highlights(){const h={cells:new Set(),uids:new Set(),player:false,base:false,rows:false};const s=B.sel;if(!s||!G||G.over)return h;const me=ME();
  const u=findU(s.uid);if(!u)return h;
  if(s.mode==='trap'){for(const c of trapCells(me))h.cells.add(c.r+','+c.c);h.base=true;return h}
- if(!myTurn())return h;
+ if(!myTurn()){if(s.type==='ability')for(const t of abilityTargets(u,s.ab))h.uids.add(t.uid);return h}
  if(s.type==='hand'){const k=needsTarget(u);if(!canPlay(me,u)||isTrapCard(u.c))return h;
-  if(k==='place'){if(canAffordFull(me,u))for(const c of placementCells(me,u))h.cells.add(c.r+','+c.c);h.base=true}
+  if(k==='place'){if(canAffordFull(me,u))for(const c of placementCells(me,u))h.cells.add(c.r+','+c.c);h.base=canBaseTake(me,u)}
   else if(k==='row')h.rows=true;else for(const t of validTargets(me,u))h.uids.add(t.uid)}
  if(s.type==='unit'&&u.owner===me){for(const m of moveTargets(u)){if(m.base)h.base=true;else h.cells.add(m.r+','+m.c)}
   for(const t of attackTargets(u)){if(t.player!==undefined)h.player=true;else h.uids.add(t.uid)}}
@@ -204,17 +204,19 @@ function render(){if(B.view!=='game')return;const root=$('#bt');hideZoom();
  const spect=ME()<0;const me=spect?0:ME(),op=1-me;const h=spect?{cells:new Set(),uids:new Set()}:highlights();
  const rows=me===0?[0,1,2,3]:[3,2,1,0];const lab=['Retaguarda dele','Vanguarda dele','Sua vanguarda','Sua retaguarda'];
  let b='';rows.forEach((r,i)=>{b+=`<div class="rl">${spect?['Retaguarda','Vanguarda','Vanguarda','Retaguarda'][i]:lab[i]}</div>`;for(let c=0;c<COLS;c++){const x=G.board[r][c];const k=r+','+c;b+=`<div class="cell ${i<2?'op':'mine'} ${h.cells.has(k)?'hlm':''} ${h.rows?'hlr':''}" data-cell="${k}">${x?cardHTML(x,h,{cell:true}):''}${trapBadge(r,c)}</div>`}});
- const enz=pi=>{const sp=G.p[pi].energy.filter(e=>e.name!=='Recurso Básico');const nb=G.p[pi].energy.length-sp.length;return`<div class="benz"><span class="lbl">Energias</span>${sp.map(e=>{const ix=G.p[pi].energy.indexOf(e);const ha=CARDS[e.name]&&/Ativar/.test(CARDS[e.name].h||'');const can=ha&&pi===me&&!e.tapped&&G.p[pi].actions>=1&&G.phase==='play'&&!G.over;return`<div class="ec ${e.tapped?'off':''} ${e.agua?'agua':''}" data-en="${esc(e.name)}" data-enp="${pi}">${ha?`<i class="av ${can?'on':''}" ${pi===me?`data-ena="${ix}"`:''} title="${can?'Ativar (vira esta energia e gasta 1 ação)':'Tem habilidade de Ativar'}">⚡</i>`:''}<b>${esc(e.name)}</b><small>gera ${e.gen}${e.agua?' · Água':''}${e.tapped?' · usada':''}</small></div>`}).join('')}${nb?(()=>{const bc=(D().basic||{})[G.p[pi].nat];const bn=bc?bc.n:'';const art=bn&&B.artOn&&CalShared.artHas(bn)?`<img class="bart2" src="art/${CalShared.artSlug(bn)}.jpg" alt="">`:'';return`<div class="ec basic ${art?'hasart':''}" ${bn?`data-en="${esc(bn)}" data-enp="${pi}"`:''}>${art}<b>${esc(bn||'Recurso Básico')} ×${nb}</b><small>Recurso Básico · gera 1 cada</small></div>`})():''}${!G.p[pi].energy.length?'<span class="muted small">nenhuma</span>':''}${G.p[pi].docs.length?`<span class="lbl">Doutrinas</span>${G.p[pi].docs.map(u=>`<div class="ec dct ${h&&h.uids.has(u.uid)?'hla':''} ${B.sel&&B.sel.uid===u.uid?'sel':''}" data-uid="${u.uid}"><b>${esc(u.c.n)}</b><small>Doutrina</small></div>`).join('')}`:''}</div>`};
+ const enz=pi=>{const sp=G.p[pi].energy.filter(e=>e.name!=='Recurso Básico');const nb=G.p[pi].energy.length-sp.length;return`<div class="benz"><span class="lbl">Energias</span>${sp.map(e=>{const ix=G.p[pi].energy.indexOf(e);const ha=CARDS[e.name]&&/Ativar|vire esta carta:/.test(CARDS[e.name].h||'');const can=ha&&pi===me&&!e.tapped&&G.p[pi].actions>=1&&G.phase==='play'&&!G.over;return`<div class="ec ${e.tapped?'off':''} ${e.agua?'agua':''}" data-en="${esc(e.name)}" data-enp="${pi}">${ha?`<i class="av ${can?'on':''}" ${pi===me?`data-ena="${ix}"`:''} title="${can?'Ativar (vira esta energia e gasta 1 ação)':'Tem habilidade de Ativar'}">⚡</i>`:''}<b>${esc(e.name)}</b><small>gera ${e.gen}${e.agua?' · Água':''}${e.tapped?' · usada':''}</small></div>`}).join('')}${nb?(()=>{const bc=(D().basic||{})[G.p[pi].nat];const bn=bc?bc.n:'';const art=bn&&B.artOn&&CalShared.artHas(bn)?`<img class="bart2" src="art/${CalShared.artSlug(bn)}.jpg" alt="">`:'';return`<div class="ec basic ${art?'hasart':''}" ${bn?`data-en="${esc(bn)}" data-enp="${pi}"`:''}>${art}<b>${esc(bn||'Recurso Básico')} ×${nb}</b><small>Recurso Básico · gera 1 cada</small></div>`})():''}${!G.p[pi].energy.length?'<span class="muted small">nenhuma</span>':''}${G.p[pi].docs.length?`<span class="lbl">Doutrinas</span>${G.p[pi].docs.map(u=>`<div class="ec dct ${h&&h.uids.has(u.uid)?'hla':''} ${B.sel&&B.sel.uid===u.uid?'sel':''}" data-uid="${u.uid}"><b>${esc(u.c.n)}</b><small>Doutrina</small></div>`).join('')}`:''}</div>`};
  const base=pi=>{const P=G.p[pi];const can=pi===me&&h.base;return`<div class="brow">${enz(pi)}<div class="bbase ${can?'hlm':''}" data-base="${pi}"><span class="lbl">Base ${pi===me&&!spect?'(sua)':'dele'}</span>${[...P.base,...(G.traps||[]).filter(t=>t.base&&t.owner===pi)].map(u=>cardHTML(u,h)).join('')||'<span class="muted">vazia</span>'}</div></div>`};
  root.innerHTML=`<div class="bwrap"><div class="bmain">${banner()}${stripHTML(op,h)}${base(op)}${boardOpen(op,me)}${b}</div>${base(me)}<div class="bdock">${!spect&&myTurn()?`<div class="endbar"><button class="pri end" data-act="end" title="Encerrar o turno">Encerrar turno · ${G.p[me].actions} ${G.p[me].actions===1?'ação':'ações'}</button></div>`:''}${stripHTML(me,h)}
  <div class="bhand">${spect?'<span class="muted">Espectador: as mãos ficam escondidas.</span>':G.p[me].hand.map(u=>cardHTML(u,h,{hand:true})).join('')||'<span class="muted">mão vazia</span>'}</div></div>
- <div class="muted small">Mão do adversário: ${G.p[op].hand.length} cartas · Partida ${esc(B.code)}</div></div>
+ <div class="muted small">Mão do adversário: ${G.p[op].hand.length} cartas${!spect&&leaderOf(me)&&leaderOf(me).name==="Nyx'theral, Voz da Octarquia"?' (revelada por Nyx\'theral): '+G.p[op].hand.map(x=>esc(x.name)).join(', '):''} · Partida ${esc(B.code)}</div></div>
  <aside class="bside"><div class="pane" id="bAct">${actionsHTML()}</div><div class="pane" id="bDet">${detailHTML(findU(B.sel&&B.sel.uid)||findU(B.hover))}</div>
  <div class="pane"><label class="chk small"><input type="checkbox" id="zoomChk" ${B.zoomOn?'checked':''}> Ampliar carta ao passar o mouse (no celular: segure o dedo)</label><label class="chk small"><input type="checkbox" id="artChk" ${B.artOn?'checked':''}> Mostrar as artes (cartas e campo de batalha)</label><label class="small fdk">Escurecer o campo de batalha <input type="range" id="fieldDk" min="0" max="90" step="5" value="${B.fieldDk}"> <span id="fieldDkV">${B.fieldDk}%</span></label></div><div class="pane"><h3>Histórico</h3><ul class="blog">${G.log.slice(-80).reverse().map(l=>`<li class="${/^—/.test(l)?'tn':''}">${esc(l)}</li>`).join('')}</ul><button data-act="copylog">Copiar histórico</button></div></aside></div>`;
  maybeModal()}
 function banner(){if(G.over){const w=G.over.winner;return`<div class="ban ${w===ME()?'win':''}">${w===ME()?'Vitória!':ME()<0?esc(G.p[w].name)+' venceu.':'Derrota.'}</div>`}
  if(G.phase==='mull')return`<div class="ban">Troca de cartas inicial (mulligan)…</div>`;
  if(G.trapAsk)return`<div class="ban">${G.trapAsk.owner===ME()?'Sua armadilha pode disparar: decida na janela.':'O adversário está decidindo se dispara uma armadilha…'}</div>`;
+ if(G.resp){const A=G.resp;return`<div class="ban">${A.by===ME()?'Janela de resposta: decida antes que a jogada resolva.':'Aguardando a resposta do adversário…'}</div>`}
+ if(G.manualDue)return`<div class="ban">${G.manualDue.by===ME()?'Resolva o efeito da sua carta.':'O adversário está resolvendo o efeito da carta…'}</div>`;
  if(G.pending){const inv=findU(G.pending.inv);return`<div class="ban">${G.pending.by===ME()?'Sua base foi invadida: escolha quem defende.':'Aguardando a Defesa da base do adversário…'}${inv?' ('+esc(hiddenFor(inv)?'unidade oculta':inv.name)+')':''}</div>`}
  return ME()<0?'':`<div class="ban ${myTurn()?'go':''}">${myTurn()?'Sua vez.':'Vez do adversário. Você pode jogar Reações com as ações que guardou.'}</div>`}
 function detailHTML(u){if(!u)return'<p class="muted">Passe o mouse ou toque numa carta para ver o texto e as ferramentas.</p>';
@@ -252,7 +254,9 @@ function actionsHTML(){const me=ME();if(me<0)return'<p class="muted">Você está
   else if(u.c.t==='Reação'&&G.phase==='play'){a+=canPlayManual(me,u)?`<button class="pri" data-act="manual">Jogar Reação (efeito manual)</button><p class="small muted">Gasta 1 ação guardada e o custo.</p>`:`<p class="muted">${whyNot(me,u)}</p>`}
   a+=`<button data-act="cancel">Cancelar seleção</button><hr>`}
  else if(u&&s.type==='unit'&&u.owner===me&&myTurn()){const abs=abilities(u);a+=`<p class="hint">Verde: mover. Vermelho: atacar.${u.loc==='base'?' Sair da base custa 1 ação.':''}</p>`;for(const ab of abs)a+=`<button data-act="ab" data-ab="${ab.id}">${esc(ab.label)}</button>`;a+=`<button data-act="cancel">Cancelar seleção</button><hr>`}
+ else if(u&&s.type==='unit'&&u.owner===me&&!myTurn()){const abs=abilities(u);for(const ab of abs)a+=`<button data-act="ab" data-ab="${ab.id}">${esc(ab.label)}</button>`;a+=`<button data-act="cancel">Cancelar seleção</button><hr>`}
  else if(s&&s.type==='ability')a+=`<p class="hint">Escolha o alvo destacado.</p><button data-act="cancel">Cancelar</button><hr>`;
+ if(G.resp&&G.resp.by===me)a=`<p class="hint">Janela de resposta aberta.</p><button class="pri" data-act="respopen">Ver opções de resposta</button><button data-act="resppass">Passar (deixar resolver)</button><hr>`+a;
  if(myTurn())a+=`<button class="pri end" data-act="end">Encerrar turno</button>`;
  a+=`<details class="tl"><summary>Ferramentas do jogador</summary><div class="tools"><span>Sua vida</span><button data-ptool="life+">+1</button><button data-ptool="life-">−1</button><span>Vida dele</span><button data-ptool="olife+">+1</button><button data-ptool="olife-">−1</button></div>
  <div class="row"><button data-ptool="draw">Comprar 1</button><button data-ptool="discard">Descartar…</button><button data-ptool="peek">Ver mão do adversário</button><button data-ptool="odiscard">Adversário descarta (você escolhe)…</button><button data-ptool="search">Procurar no deck…</button><button data-ptool="grave">Do cemitério para a mão…</button><button data-ptool="shuffle">Embaralhar deck</button><button data-ptool="energy+">+1 energia neste turno</button></div></details>
@@ -273,15 +277,15 @@ function trapMatches(t,ev){const g=gatilho(t);if(!g)return false;const o=t.owner
   if(ev.kind==='move'){
    if(/se move\.?$/.test(g))return true;
    const mine=ownRows(o);const fromIn=from&&mine.includes(from.r);
-   if(/invade a sua retaguarda/.test(g)&&to.r===rear(o)&&!(from&&from.r===rear(o)))return true;
-   if(/invade o seu campo/.test(g)&&mine.includes(to.r)&&!fromIn)return true}
+   if(/(invade|entra n)a sua retaguarda/.test(g)&&to.r===rear(o)&&!(from&&from.r===rear(o)))return true;
+   if(/(invade|entra n)o seu campo/.test(g)&&mine.includes(to.r)&&!fromIn)return true}
   return false}
  if(ev.kind==='play'){const u=findU(ev.unit);if(u&&u.owner===o)return false;
   if(/joga uma unidade no tabuleiro/.test(g))return ev.ctype==='Unidade'&&ev.board;
   if(/joga uma unidade/.test(g))return ev.ctype==='Unidade';
   if(/joga uma modificação/.test(g))return ev.ctype==='Modificação';
   if(/joga uma construção/.test(g))return ev.ctype==='Construção'||(/recurso/.test(g)&&ev.ctype==='Recurso');
-  if(/joga uma tática ou reação/.test(g))return ev.ctype==='Tática'||ev.ctype==='Reação';
+  if(/joga uma tática ou reação/.test(g))return !!ev.window&&(ev.ctype==='Tática'||ev.ctype==='Reação');
   return false}
  if(ev.kind==='attack'){const a=findU(ev.a);if(!a||a.owner===o)return false;const tp=ev.t.player!==undefined,tu=tp?null:findU(ev.t.uid);
   if(/sem voar/.test(g)&&(a.kw.voar||a.tKw.voar))return false;
@@ -290,6 +294,7 @@ function trapMatches(t,ev){const g=gatilho(t);if(!g)return false;const o=t.owner
   if(/ataca você ou uma carta na sua base/.test(g))return (tp&&ev.t.player===o)||(tu&&tu.loc==='base'&&tu.owner===o);
   if(/ataca você|causa dano a você|causaria dano a você/.test(g))return tp&&ev.t.player===o;
   if(/ataca uma construção sua/.test(g))return tu&&tu.owner===o&&tu.c.t==='Construção';
+  {const pm=g.match(/uma unidade ((?:[A-ZÀ-Úa-zà-ú]+)(?: ou [A-ZÀ-Úa-zà-ú]+)? )?sua (?:receberia dano|é atacada|é escolhida como alvo de um ataque)/);if(pm){if(!tu||tu.owner!==o||!isUnit(tu))return false;if(!pm[1])return true;const ks=pm[1].trim().toLowerCase().split(' ou ');return ks.some(k=>(tu.c.nat||'').toLowerCase()===k||(tu.c.cl||'').toLowerCase()===k)}}
   const mm=g.match(/ataca uma unidade (\S+) sua/);if(mm)return tu&&tu.owner===o&&tu.c.nat.toLowerCase()===mm[1];
   if(/^uma unidade inimiga ataca\.?$/.test(g))return (tp&&ev.t.player===o)||(tu&&tu.owner===o);
   return false}
@@ -297,7 +302,9 @@ function trapMatches(t,ev){const g=gatilho(t);if(!g)return false;const o=t.owner
 function askTraps(evs,after){const asks=[];for(const t of (G.traps||[]))for(const ev of evs)if(t.loc==='trap'&&trapMatches(t,ev)){asks.push({t:t.uid,ev});break}
  if(!asks.length)return false;const owner=findU(asks[0].t).owner;G.trapAsk={owner,asks,after};log(`${G.p[owner].name} tem armadilha que pode disparar…`);return true}
 function autoEffect(t,ev){const ef=efeito(t);const low=ef.toLowerCase();const out={cancel:false};const u=findU(ev.a||ev.unit);const done=[];
- if(/o ataque é cancelado|cancele essa carta/.test(low)&&ev.kind==='attack'){out.cancel=true;done.push('ataque cancelado')}
+ if(/o ataque é cancelado|cancele essa carta|cancele o ataque|cancele-a/.test(low)&&(ev.kind==='attack'||ev.kind==='play')){out.cancel=true;done.push(ev.kind==='attack'?'ataque cancelado':'carta cancelada')}
+ if(/devolva-a à sua mão/.test(low)&&ev.kind==='attack'&&ev.t&&ev.t.uid!==undefined){const tg=findU(ev.t.uid);if(tg&&tg.owner===t.owner&&alive(tg)){bounce(tg);out.cancel=true;done.push(`${tg.name} volta para a mão; ataque cancelado`)}}
+ {const pv=low.match(/previna (\d+|todo o)(?: de)? dano/);if(pv&&ev.kind==='attack'&&ev.t&&ev.t.uid!==undefined){const tg=findU(ev.t.uid);if(tg&&tg.owner===t.owner){const n=pv[1]==='todo o'?99:+pv[1];tg.prevent=(tg.prevent||0)+n;done.push(`${tg.name} previne ${pv[1]==='todo o'?'todo o':n} de dano`);if(/-1\/-0 permanentemente/.test(low))tg.buffs.push({a:-1,exp:1e9})}}}
  if(u&&alive(u)){
   const md=low.match(/(?:cause|recebe) (\d+) de dano(?: nela| na atacante| na construção)?/);if(md&&!/ao jogador|igual/.test(low.slice(0,low.indexOf(md[0])+md[0].length))){const n=dealDamage(null,u,+md[1]);done.push(`${n} de dano em ${u.name}`)}
   if(/não pode se mover/.test(low)){u.noMoveUntil=G.turnNo+2;done.push(`${u.name} não se move até o fim da próxima rodada`)}
@@ -313,7 +320,7 @@ function resolveAsk(fireUid){const A=G.trapAsk;if(!A)return;let cancel=false;
  const after=A.after;const cancelled=A.cancel;G.trapAsk=null;
  if(after&&after.defense){const u=findU(after.defense);if(u)setDefense(u)}
  if(after&&after.attack&&!G.over){const a=findU(after.attack.a);const t=after.attack.t.player!==undefined?{player:after.attack.t.player}:findU(after.attack.t.uid);
-  if(cancelled)log('O ataque foi cancelado.');else if(a&&t&&alive(a)&&(t.player!==undefined||alive(t))&&canAttack(a,t))doAttack(a,t)}
+  if(cancelled)log('O ataque foi cancelado.');else if(a&&t&&alive(a)&&(t.player!==undefined||alive(t))&&canAttack(a,t)){if(!startAttack(a,t))doAttack(a,t)}}
  commit()}
 
 
@@ -354,12 +361,21 @@ async function maybeModal(){if(modalKey==='choose')return;const me=ME();if(me<0|
  if(modalKey==='wait'&&!(G.phase==='mull'))closeModal();
  if(G.pending&&G.pending.by===me){const inv=findU(G.pending.inv);const ds=G.p[me].base.filter(b=>inv&&canDefend(b,inv));
   if(!inv||!alive(inv)||!ds.length||G.over){G.pending=null;closeModal();commit();return}
-  const m=modal(`<h3>Defesa da base</h3><p><b>${esc(hiddenFor(inv)?'Uma unidade oculta':inv.name)}</b> invadiu a sua retaguarda. Cada unidade da base pode atacá-la gastando 1 ação (você tem ${G.p[me].actions}).</p>
-   <div class="pick">${ds.map(b=>`<div class="pk" data-def="${b.uid}">${cardHTML(b,null)}</div>`).join('')}</div><div class="row"><button data-nodef>Não defender</button></div>`,'def');
-  m.onclick=e=>{const d=e.target.closest('[data-def]');if(d){doDefend(findU(+d.dataset.def),inv);closeModal();commit();return}if(e.target.closest('[data-nodef]')){G.pending=null;log(`${G.p[me].name} não defende.`);closeModal();commit()}};return}
+  if(modalKey==='def')return;
+  const m=modal(`<h3>Defesa da base</h3><p><b>${esc(hiddenFor(inv)?'Uma unidade oculta':inv.name)}</b> invadiu a sua retaguarda. Escolha quantas unidades da base quiser para atacá-la, uma de cada vez; cada uma gasta 1 ação (você tem ${G.p[me].actions}). Unidades que já atacaram um invasor neste turno não atacam de novo.</p>
+   <div class="pick">${ds.map(b=>`<div class="pk" data-def="${b.uid}">${cardHTML(b,null)}</div>`).join('')}</div><div class="row"><button class="pri" data-nodef>Pronto (parar de defender)</button></div>`,'def');
+  m.onclick=e=>{const d=e.target.closest('[data-def]');if(d){closeModal();doDefend(findU(+d.dataset.def),inv);commit();return}if(e.target.closest('[data-nodef]')){G.pending=null;log(`${G.p[me].name} encerra a Defesa da base.`);closeModal();commit()}};return}
  if(modalKey==='def'&&!(G.pending&&G.pending.by===me))closeModal();
+ if(G.resp&&G.resp.by===me&&!G.manualDue){if(!respOptions(me,G.resp.ev)){log(`${G.p[me].name} passa.`);resolveResp(false);return}if(B.respHide===G.resp.seq)return;if(modalKey!=='resp')respModal();return}
+ if(modalKey==='resp'&&!(G.resp&&G.resp.by===me))closeModal();
+ if(G.manualDue&&G.manualDue.by===me&&!modalKey){const d=G.manualDue;G.manualDue=null;const u=mk(d.name,me);u.loc='grave';commit();if(await manualAuto(u,d.xr))commit();return}
+ if(G.startAsk&&G.startAsk.p===me&&myTurn()&&!modalKey){const A=G.startAsk;G.startAsk=null;const P=G.p[me];
+  if(A.kind==='uhgow'&&P.deck.length){const top=P.deck[P.deck.length-1];const ch=await new Promise(res=>{const m=modal(`<h3>Uhgow Wey: topo do deck</h3><div class="pick">${cardHTML(Object.assign(mk(top,me),{loc:'hand'}),null)}</div><div class="row"><button class="pri" data-k>Deixar no topo</button><button data-b>Mandar para o fundo</button></div>`,'choose');m.onclick=e=>{if(e.target.closest('[data-k]')){closeModal();res(0)}if(e.target.closest('[data-b]')){closeModal();res(1)}}});
+   if(ch){P.deck.unshift(P.deck.pop());log('Uhgow Wey manda a carta do topo para o fundo do deck.')}else log('Uhgow Wey olha o topo do deck.');commit();return}
+  if(A.kind==='khyamix'){const L=leaderOf(me);const ch=await new Promise(res=>{const m=modal(`<h3>Khyamix: início do turno</h3><div class="row"><button class="pri" data-a>+2/+0 até o fim do turno</button><button class="pri" data-v>Voar até o fim do turno</button></div>`,'choose');m.onclick=e=>{if(e.target.closest('[data-a]')){closeModal();res('a')}if(e.target.closest('[data-v]')){closeModal();res('v')}}});
+   if(L){if(ch==='a'){L.tA+=2;log('Khyamix ganha +2/+0 até o fim do turno.')}else{L.tKw.voar=true;log('Khyamix ganha Voar até o fim do turno.')}}commit();return}}
  if(modalKey==='girino'&&!myTurn())closeModal();
- if(!modalKey&&G.phase==='play'&&!G.pending&&!G.trapAsk)girinoAsk()}
+ if(!modalKey&&G.phase==='play'&&!G.pending&&!G.trapAsk&&!G.resp&&!G.manualDue&&!G.startAsk)girinoAsk()}
 
 /* ---------- busca no deck ---------- */
 const SQ=[];
@@ -396,20 +412,29 @@ function extraPer(h){const m=h.match(/([+-−]?\d)(?:\/([+-−]?\d))? (?:de dano
 /* ---------- efeitos automáticos para jogadas com "efeito manual" ---------- */
 function pickTarget(title,list,player){return new Promise(res=>{const m=modal(`<h3>${esc(title)}</h3><div class="pick">${list.map(x=>`<div class="pk" data-tg="${x.uid}">${cardHTML(x,null)}</div>`).join('')||'<p class="muted">Nenhuma unidade válida.</p>'}</div><div class="row">${player?'<button class="pri" data-tgp>No adversário</button>':''}<button data-mcancel>Aplicar à mão (ferramentas)</button></div>`,'choose');
  m.onclick=e=>{const t=e.target.closest('[data-tg]');if(t){closeModal();res(findU(+t.dataset.tg))}if(e.target.closest('[data-tgp]')){closeModal();res('player')}if(e.target.closest('[data-mcancel]')){closeModal();res(null)}}})}
-async function manualAuto(u,xr){xr=xr||0;const me=ME(),op=1-me;const h=u.c.h||'';const nm=G.p[me].name;const pdm=(h.match(/\+(\d) de dano (?:em cada alvo )?para cada R/i)||[])[1];const bonus=pdm?(+pdm)*xr:0;
+async function manualAuto(u,xr){xr=xr||0;const me=ME(),op=1-me;let h=u.c.h||'';{const gm=h.match(/^(?:Preparar\.\s*)?Gatilho:\s*(.*?)\s*Efeito:\s*(.*)$/i);if(gm)h=gm[2].charAt(0).toUpperCase()+gm[2].slice(1)}
+ {const pv=h.match(/^previna (\d+|todo o)(?: de)? dano/i);if(pv){const n=pv[1].toLowerCase()==='todo o'?99:+pv[1];const src=u.c.h||'';const cm=src.match(/unidade ((?:[A-ZÀ-Ú][a-zà-ú]+)(?: ou [A-ZÀ-Ú][a-zà-ú]+)?) sua/);const ks=cm?cm[1].toLowerCase().split(' ou '):null;
+  const ok=x=>isUnit(x)&&alive(x)&&x.owner===me&&(!ks||ks.some(k=>(x.c.nat||'').toLowerCase()===k||(x.c.cl||'').toLowerCase()===k));
+  let t=null;const A=G.resp;if(A&&A.ev.t&&A.ev.t.uid!==undefined){const tt=findU(A.ev.t.uid);if(tt&&ok(tt))t=tt}
+  if(!t)t=await pickTarget(`${u.name}: qual unidade sua previne ${pv[1]==='todo o'?'todo o':n} de dano?`,inPlay(me).filter(ok),false);if(!t)return false;
+  t.prevent=(t.prevent||0)+n;log(`${u.name}: ${t.name} previne ${pv[1].toLowerCase()==='todo o'?'todo o':n} de dano neste turno.`);
+  if(/-1\/-0 permanentemente/i.test(h))t.buffs.push({a:-1,exp:1e9});if(/não pode atacar neste turno/i.test(h)&&G.turn===t.owner)t.attacked=true;return true}}const nm=G.p[me].name;const pdm=(h.match(/\+(\d) de dano (?:em cada alvo )?para cada R/i)||[])[1];const bonus=pdm?(+pdm)*xr:0;
  const sr=/procure[^.]*e anexe/i.test(h)?null:searchFromText(u);if(sr&&!/Sacrifique|Remova do jogo/i.test(h.split(/procure/i)[0])){window.__calSearch(me,sr.f,sr.label,sr.n);return true}
  let m=h.match(/^Cause (\d+) de dano numa unidade alvo(?: ou (?:(\d+) de dano )?no adversário)?/i);
  if(m){const n=+m[1]+bonus,np=(m[2]?+m[2]:+m[1])+bonus;const pl=/no adversário/i.test(m[0]);const all=[...inPlay(me),...inPlay(op)].filter(x=>isUnit(x)&&!hiddenFor(x)&&canBeTargetedBy(x,me));
   const t=await pickTarget(`${u.name}: escolha o alvo (${n} de dano)`,all,pl);if(!t)return false;
   if(t==='player'){hurtPlayer(op,np,u);return true}
   if(/Se ela for Mutantes, coloque nela 1 marcador/i.test(h)&&t.c.nat==='Mutantes'){t.cnt++;log(`${t.name} ganha 1 marcador +1/+1.`);return true}
-  const had=t.dmg>0;const d=dealDamage(null,t,n);log(`${u.name}: ${d} de dano em ${t.name}.`);const m2=h.match(/e (\d+) de dano numa unidade adjacente a ela/i);if(m2&&t.loc==='board'){const adj=ORTH.map(([dr,dc])=>cell(t.r+dr,t.col+dc)).filter(x=>x&&isUnit(x)&&alive(x)&&!hiddenFor(x));const t2=await pickTarget(`${u.name}: segunda unidade, adjacente (${+m2[1]+bonus} de dano)`,adj,false);if(t2){const d2=dealDamage(null,t2,+m2[1]+bonus);log(`${u.name}: ${d2} de dano em ${t2.name}.`)}}if(had&&/já tinha dano, destrua-a/i.test(h)&&alive(t)){destroy(t,null)}checkDeaths();return true}
+  if(!/e (\d+) de dano numa unidade adjacente a ela|já tinha dano/i.test(h)&&t.owner!==me&&!(/Se ela for Mutantes/i.test(h))){const ev={kind:'dmg',by:me,name:u.name,t:{uid:t.uid},n,tname:t.name};if(pushResp(op,ev,{dmg:{t:t.uid,n,name:u.name,noMove:/não pode se mover até o fim do próximo turno do dono/i.test(h)}})){log(`${u.name} mira ${t.name} (${n} de dano). ${G.p[op].name} pode responder.`);return true}}
+  const had=t.dmg>0;const d=dealDamage(null,t,n);log(`${u.name}: ${d} de dano em ${t.name}.`);if(/não pode se mover até o fim do próximo turno do dono/i.test(h)&&alive(t)){t.noMoveUntil=G.turn===t.owner?G.turnNo+2:G.turnNo+1;log(`${t.name} não pode se mover no próximo turno do dono.`)}const m2=h.match(/e (\d+) de dano numa unidade adjacente a ela/i);if(m2&&t.loc==='board'){const adj=ORTH.map(([dr,dc])=>cell(t.r+dr,t.col+dc)).filter(x=>x&&isUnit(x)&&alive(x)&&!hiddenFor(x));const t2=await pickTarget(`${u.name}: segunda unidade, adjacente (${+m2[1]+bonus} de dano)`,adj,false);if(t2){const d2=dealDamage(null,t2,+m2[1]+bonus);log(`${u.name}: ${d2} de dano em ${t2.name}.`)}}if(had&&/já tinha dano, destrua-a/i.test(h)&&alive(t)){destroy(t,null)}checkDeaths();return true}
  m=h.match(/^Cause (\d+) de dano no adversário/i);if(m){hurtPlayer(op,+m[1]+bonus,u);return true}
  m=h.match(/^(?:A|Uma) unidade ?(inimiga|\S+)? alvo (ganha|recebe) ([+-−]\d)\/([+-−]\d) até o fim (do turno|da rodada)/i);
  if(m){const num=x=>+x.replace('−','-');let A=num(m[3]),Dd=num(m[4]);const ex=h.match(/([+-−]\d)\/([+-−]\d) a mais para cada R/i);if(ex&&xr){A+=num(ex[1])*xr;Dd+=num(ex[2])*xr}
   const q=m[1]&&m[1].toLowerCase();const list=[...inPlay(me),...inPlay(op)].filter(x=>isUnit(x)&&alive(x)&&!hiddenFor(x)&&canBeTargetedBy(x,me)&&(!q||(q==='inimiga'?x.owner===op:x.c.nat===m[1]||x.c.cl===m[1])));
   const t=await pickTarget(`${u.name}: escolha o alvo (${A>=0?'+':''}${A}/${Dd>=0?'+':''}${Dd})`,list,false);if(!t)return false;
   if(m[5]==='do turno'){t.tA+=A;t.tD+=Dd}else t.buffs.push({a:A,d:Dd,exp:G.turnNo+1});log(`${u.name}: ${t.name} ${A>=0?'+':''}${A}/${Dd>=0?'+':''}${Dd} até o fim ${m[5]}.`);checkDeaths();return true}
+ m=h.match(/^Cause (\d+) de dano em cada unidade inimiga numa fileira/i);if(m){const rows=[vanRow(op),rearRow(op)];const r=await new Promise(res=>{const mm=modal(`<h3>${esc(u.name)}: qual fileira inimiga?</h3><div class="row"><button class="pri" data-fr="${rows[0]}">Vanguarda dele</button><button class="pri" data-fr="${rows[1]}">Retaguarda dele</button><button data-mcancel>Aplicar à mão</button></div>`,'choose');mm.onclick=e=>{const b=e.target.closest('[data-fr]');if(b){closeModal();res(+b.dataset.fr)}if(e.target.closest('[data-mcancel]')){closeModal();res(null)}}});if(r===null)return false;
+  const xs=boardCards(op).filter(x=>isUnit(x)&&x.r===r);for(const x of xs)dealDamage(null,x,+m[1]+bonus);log(`${u.name}: ${+m[1]+bonus} de dano em cada unidade da ${r===rearRow(op)?'retaguarda':'vanguarda'} inimiga.`);checkDeaths();return true}
  m=h.match(/^Cause (\d+) de dano em cada unidade inimiga( no tabuleiro)?/i);if(m){const xs=(m[2]?boardCards(op):inPlay(op)).filter(isUnit);for(const x of xs)dealDamage(null,x,+m[1]);log(`${u.name}: ${m[1]} de dano em cada unidade inimiga${m[2]?' no tabuleiro':''}.`);checkDeaths();return true}
  m=h.match(/^Cause (\d+) de dano em cada unidade que não seja (\S+?)\./i);if(m){for(const x of[...inPlay(0),...inPlay(1)].filter(isUnit))if(x.c.nat!==m[2])dealDamage(null,x,+m[1]);log(`${u.name}: ${m[1]} de dano em cada unidade que não seja ${m[2]}.`);
   const b=h.match(/Suas unidades (\S+) ganham \+(\d)\/\+(\d) até o fim do turno/);if(b)for(const x of units(me))if(x.c.nat===b[1]){x.tA+=+b[2];x.tD+=+b[3]}checkDeaths();return true}
@@ -425,16 +450,16 @@ function girinoAsk(){const me=ME();if(!myTurn()||modalKey)return false;const P=G
   if(e.target.closest('[data-nogr]')){g.girT=G.turnNo;closeModal();commit()}};return true}
 
 async function activateFromIcon(u){const me=ME();if(u.owner!==me)return;
- const abs=myTurn()?abilities(u):[];const qs=canQuick(u)?quickAbs(u).map((q,i)=>({q,i})).filter(o=>o.q.R<=energyAvail(me)):[];
+ const abs=(myTurn()||(G.turn!==me&&!G.trapAsk))?abilities(u):[];const qs=canQuick(u)?quickAbs(u).map((q,i)=>({q,i})).filter(o=>o.q.R<=energyAvail(me)):[];
  const opts=[...abs.map(a=>({lbl:a.label,run:()=>{B.sel={type:'unit',uid:u.uid};return act('ab',{dataset:{ab:a.id}})}})),...qs.map(o=>({lbl:`${o.q.R}R: ${o.q.txt}`,run:()=>quickUse(u,o.i)}))];
- if(!opts.length){const P=G.p[me];return toast(P.actions<1?'Sem ações sobrando.':isSick(u)&&myTurn()?'Enjoo: entrou neste turno.':u.tapped?'Já foi ativada nesta rodada.':!myTurn()?'No turno do adversário, só habilidades "XR:" podem ser usadas.':'Energia insuficiente ou condição não cumprida.')}
+ if(!opts.length){const P=G.p[me];return toast(P.actions<1?'Sem ações sobrando.':isSick(u)&&myTurn()?'Enjoo: entrou neste turno.':u.tapped?'Já foi ativada nesta rodada.':!myTurn()?'No turno do adversário, só habilidades "XR:" e as que funcionam como Reação podem ser usadas.':'Energia insuficiente ou condição não cumprida.')}
  if(opts.length===1)return opts[0].run();
  const m=modal(`<h3>${esc(u.name)}: ativar</h3><div class="qx">${opts.map((o,i)=>`<button class="pri" data-op="${i}">${esc(o.lbl)}</button>`).join('')}<button data-mcancel>Cancelar</button></div>`,'choose');
  m.onclick=e=>{const b=e.target.closest('[data-op]');if(b){closeModal();opts[+b.dataset.op].run()}if(e.target.closest('[data-mcancel]'))closeModal()}}
 async function activateEnergy(ix){const me=ME();const P=G.p[me];const en=P.energy[ix];if(!en)return;const c=CARDS[en.name];if(!c)return;
  if(G.phase!=='play'||G.over)return;if(en.tapped)return toast('Essa energia já foi usada nesta rodada.');if(P.actions<1)return toast('Sem ações sobrando.');
- const h=c.h||'';const i=h.search(/Ativar[:,]/);const pre=h.slice(Math.max(0,h.lastIndexOf('.',i-1)+1),i);const R=+((pre.match(/(\d)R/)||[])[1]||0);
- const txt=h.slice(i).replace(/^Ativar[:,]\s*/,'').split(/(?<=\.)\s/)[0];
+ const h=c.h||'';let i=h.search(/Ativar[:,]/);const alt=i<0;if(alt)i=h.search(/vire esta carta:/);if(i<0)return;const pre=alt?'':h.slice(Math.max(0,h.lastIndexOf('.',i-1)+1),i);const R=+((pre.match(/(\d)R/)||[])[1]||0);
+ const txt=h.slice(i).replace(/^(Ativar[:,]|vire esta carta:)\s*/,'').split(/(?<=\.)\s/)[0];
  en.tapped=true;if(R>energyAvail(me)){en.tapped=false;return toast('Energia insuficiente.')}
  const m=txt.match(/previna (\d) de dano numa unidade( sua)? alvo/i);
  if(m){const list=(m[2]?inPlay(me):[...inPlay(me),...inPlay(1-me)]).filter(x=>isUnit(x)&&alive(x)&&!hiddenFor(x));const t=await pickTarget(`${en.name}: previna ${m[1]} de dano`,list,false);if(!t){en.tapped=false;return}
@@ -450,20 +475,100 @@ async function quickUse(u,i){const q=quickAbs(u)[i];if(!q)return;const mx=Math.f
 /* ---------- ações ---------- */
 async function pay(u,k){let disc=[];if(k.D){disc=await chooseCards(`Descarte ${k.D} carta(s) para pagar ${u.name}`,G.p[ME()].hand.filter(x=>x!==u),k.D);if(!disc)return null}return disc}
 async function playAt(u,target){const me=ME();const k=target&&target.base?baseCost(u):u.cost;if(!canAffordK(me,k))return toast('Energia insuficiente.');const xr=(u.c.t==='Tática'||u.c.t==='Reação')?await askExtra(u,k.R):0;const disc=await pay(u,k);if(!disc)return;
- const t0=u.c.t;G.xR=xr;const ok=playCard(me,u,target,disc,{hidden:B.hide});G.xR=0;if(ok&&xr&&energyAvail(me)>=xr){payR(me,xr);log(`${G.p[me].name} paga ${xr}R a mais em ${u.name}.`)}if(ok){B.hide=false;B.sel=null;
+ const t0=u.c.t;const op=1-me;
+ if(t0==='Tática'&&FX[u.name]&&!G.resp){const ev={kind:'play',by:me,name:u.name,ctype:t0,dmg:/dano/i.test(u.c.h||''),tname:target&&target.uid!==undefined?target.name:'',t:target&&target.uid!==undefined?{uid:target.uid}:null};if(respOptions(op,ev)){const r=playCard(me,u,target,disc,{defer:true});if(r==='defer'){if(xr&&energyAvail(me)>=xr)payR(me,xr);openResp(op,ev,{fx:{t:target?(target.row!==undefined?{row:target.row}:{uid:target.uid}):null,xr}});log(`${G.p[op].name} pode responder a ${u.name}.`);B.sel=null;commit();return}}}
+ G.xR=xr;const ok=playCard(me,u,target,disc,{hidden:B.hide});G.xR=0;if(ok&&xr&&energyAvail(me)>=xr){payR(me,xr);log(`${G.p[me].name} paga ${xr}R a mais em ${u.name}.`)}if(ok){B.hide=false;B.sel=null;
   const evs=[{kind:'play',ctype:t0,unit:u.uid,board:u.loc==='board'}];if(u.loc==='board'&&isUnit(u))evs.push({kind:'enter',unit:u.uid,to:{r:u.r,c:u.col},from:null});
   askTraps(evs,null);commit();peekHand(u)}}
-function afterMove(u,inv,from){const op=OPP();const after=inv?{defense:u.uid}:null;
- if(u.loc==='board'&&askTraps([{kind:'move',unit:u.uid,from,to:{r:u.r,c:u.col}}],after))return commit();
- if(inv)setDefense(u);commit()}
-function setDefense(u){const op=1-u.owner;if(alive(u)&&G.p[op].base.some(b=>canDefend(b,u))){G.pending={inv:u.uid,by:op};log(`${u.name} invade! ${G.p[op].name} pode defender com a base.`)}}
-function tryAttack(a,t){if(askTraps([{kind:'attack',a:a.uid,t:t.player!==undefined?{player:t.player}:{uid:t.uid}}],{attack:{a:a.uid,t:t.player!==undefined?{player:t.player}:{uid:t.uid}}})){B.sel=null;return commit()}doAttack(a,t);if(!alive(a)||a.attacked)B.sel=null;commit()}
+function afterMove(u,inv,from){const after=inv?{defense:u.uid}:null;if(u.loc==='board'&&askTraps([{kind:'move',unit:u.uid,from,to:{r:u.r,c:u.col}}],after))return commit();if(inv)setDefense(u);commit()}
+function setDefense(u){const op=1-u.owner;if(!alive(u))return;log(`${u.name} invade a retaguarda de ${G.p[op].name}!`);if(G.p[op].base.some(b=>canDefend(b,u))){G.pending={inv:u.uid,by:op};log(`${G.p[op].name} pode atacar o invasor com unidades da base.`)}}
+function tryAttack(a,t){const tr=t.player!==undefined?{player:t.player}:{uid:t.uid};if(askTraps([{kind:'attack',a:a.uid,t:tr}],{attack:{a:a.uid,t:tr}})){B.sel=null;return commit()}if(startAttack(a,t))B.sel=null;else{doAttack(a,t);if(!alive(a)||a.attacked)B.sel=null}commit()}
+/* ---------- janela de resposta, com pilha: antes de um ataque, de uma Tática/Reação ou de um dano com alvo ---------- */
+const tRef=t=>t.player!==undefined?{player:t.player}:{uid:t.uid};
+const tGet=r=>r.player!==undefined?{player:r.player}:findU(r.uid);
+function fakeTrap(u,p){return{c:u.c,owner:p,base:true,uid:u.uid,name:u.name}}
+function gatilhoOf(c){const m=(c.h||'').match(/Gatilho:\s*(.*?)\s*Efeito:/i);return m?m[1].toLowerCase():''}
+function isCancelReact(c){return /joga uma t[áa]tica ou rea[çc][ãa]o/.test(gatilhoOf(c))}
+function isPreventCard(c){return /previna/i.test(c.h||'')}
+const COMBAT_RE=/previna|(?:ganha|recebe) [+\-−]\d\/[+\-−]\d|cause \d+ de dano numa unidade|cancele|devolva/i;
+function evOwnUnit(p,ev){const r=ev.t;if(!r||r.uid===undefined)return null;const t=findU(r.uid);return t&&t.owner===p&&isUnit(t)&&alive(t)?t:null}
+function preventFits(c,t){const cm=(c.h||'').match(/unidade ((?:[A-ZÀ-Ú][a-zà-ú]+)(?: ou [A-ZÀ-Ú][a-zà-ú]+)?) sua/);if(!cm)return true;const ks=cm[1].toLowerCase().split(' ou ');return ks.some(k=>(t.c.nat||'').toLowerCase()===k||(t.c.cl||'').toLowerCase()===k)}
+function interceptorsFor(p,ev){if(ev.kind!=='attack')return[];const a=findU(ev.a),t=tGet(ev.t);if(!a||!t)return[];return inPlay(p).filter(x=>canIntercept(x,a,t))}
+function handReacts(p,ev){const P=G.p[p];const own=evOwnUnit(p,ev);
+ return P.hand.filter(u=>{if(u.c.t!=='Reação'||!canPlayManual(p,u))return false;
+  if(isPreventCard(u.c))return(ev.kind!=='play'||ev.dmg)&&!!own&&preventFits(u.c,own);
+  if(ev.kind==='play')return isCancelReact(u.c);
+  if(ev.kind==='dmg')return false;
+  const g=gatilhoOf(u.c);if(g)return trapMatches(fakeTrap(u,p),Object.assign({window:true},ev));
+  return COMBAT_RE.test(u.c.h||'')})}
+function preparedFor(p,ev){if(ev.kind!=='play')return[];return(G.traps||[]).filter(t=>t.owner===p&&t.loc==='trap'&&isCancelReact(t.c)&&trapMatches(t,Object.assign({window:true},ev)))}
+function reactAbUnits(p,ev){const own=evOwnUnit(p,ev);return inPlay(p).filter(u=>{if(!abilities(u).length)return false;const lb=(AB[u.name]||{}).label||'';
+ if(/previne/i.test(lb))return!!own&&(ev.kind!=='play'||ev.dmg);if(ev.kind==='attack'&&/-2\/-0/i.test(lb))return true;if(ev.kind==='attack'&&/mova/i.test(lb))return!!own&&own.loc==='board';return false})}
+function preventEnergies(p,ev){const P=G.p[p];if(P.actions<1||!evOwnUnit(p,ev)||(ev.kind==='play'&&!ev.dmg))return[];return P.energy.filter(e=>!e.tapped&&CARDS[e.name]&&/Ativar[:,][^.]*previna/i.test(CARDS[e.name].h||''))}
+function respOptions(p,ev){const P=G.p[p];const prep=preparedFor(p,ev);if(P.actions<1&&!prep.length)return null;
+ const o={inter:interceptorsFor(p,ev),hand:handReacts(p,ev),prep,abs:reactAbUnits(p,ev),en:preventEnergies(p,ev)};
+ return(o.inter.length||o.hand.length||o.prep.length||o.abs.length||o.en.length)?o:null}
+function pushResp(p,ev,after){if(!respOptions(p,ev))return false;G.respSeq=(G.respSeq||0)+1;const w={by:p,ev,after:after||null,seq:G.respSeq};if(G.resp){G.rsBelow=G.rsBelow||[];G.rsBelow.push(G.resp)}G.resp=w;return true}
+const openResp=pushResp;
+function popResp(){G.resp=(G.rsBelow&&G.rsBelow.length)?G.rsBelow.pop():null}
+function startAttack(a,t){const op=1-a.owner;const ev={kind:'attack',a:a.uid,t:tRef(t)};if(!pushResp(op,ev,null))return false;
+ log(`${a.name} vai atacar ${t.player!==undefined?G.p[op].name:(hiddenFor(t)?'uma carta oculta':t.name)}. ${G.p[op].name} pode responder.`);return true}
+function applyDmg(d){const t=findU(d.t);if(!t||!alive(t)){log(`${d.name}: o alvo não está mais em jogo.`);return}const n=dealDamage(null,t,d.n);log(`${d.name}: ${n} de dano em ${t.name}.`);
+ if(d.noMove&&alive(t)){t.noMoveUntil=G.turn===t.owner?G.turnNo+2:G.turnNo+1;log(`${t.name} não pode se mover no próximo turno do dono.`)}checkDeaths();checkWin()}
+function applyEff(eff,W){if(!eff)return;
+ if(eff.cancelTop){if(W){W.cancel=true;resolveTop(true)}return}
+ if(eff.manual){G.manualDue={by:eff.manual.by,name:eff.manual.name,xr:eff.manual.xr||0};return}
+ if(eff.auto&&W&&W.ev.kind==='attack'){const out=autoEffect({c:CARDS[eff.auto.name],owner:eff.auto.by,base:true,name:eff.auto.name},W.ev);if(out.cancel){W.cancel=true;resolveTop(true)}}}
+function resolveTop(cancel){const A=G.resp;if(!A)return;popResp();const ev=A.ev;cancel=cancel||A.cancel;
+ if(ev.kind==='attack'){const a=findU(ev.a),t=tGet(ev.t);
+  if(cancel){if(a)a.attacked=true;log('O ataque foi cancelado.')}
+  else if(a&&t&&alive(a)&&(t.player!==undefined||alive(t))&&canAttack(a,t))doAttack(a,t);
+  else if(a&&!a.attacked)log('O ataque não é mais possível.')}
+ else if(ev.kind==='dmg'){if(cancel)log(`${ev.name} foi cancelada.`);else applyDmg(A.after.dmg)}
+ else if(ev.kind==='play'){
+  if(A.after&&A.after.eff){if(cancel)log(`${ev.name} foi cancelada.`);else applyEff(A.after.eff,G.resp)}
+  else if(cancel)log(`${ev.name} foi cancelada.`);
+  else if(A.after&&A.after.fx){const f=FX[ev.name];const u=mk(ev.name,ev.by);u.loc='grave';const tg=A.after.fx.t?(A.after.fx.t.row!==undefined?{row:A.after.fx.t.row}:findU(A.after.fx.t.uid)):null;G.xR=A.after.fx.xr||0;if(f)f.play(ev.by,u,tg);G.xR=0;checkDeaths();checkWin()}
+  else if(A.after&&A.after.manual)G.manualDue={by:ev.by,name:ev.name,xr:A.after.manual.xr||0}}}
+function resolveResp(cancel){resolveTop(cancel);B.respHide=0;commit()}
+async function respPlayHand(u){const me=ME();const W=G.resp;if(!W)return;const k=effCost(me,u);const disc=await pay(u,k);if(!disc)return;if(!playManual(me,u,disc))return toast('Não deu para jogar.');
+ let eff;if(isCancelReact(u.c)&&W.ev.kind==='play')eff={cancelTop:true};else if(gatilhoOf(u.c)&&W.ev.kind==='attack'&&!isPreventCard(u.c))eff={auto:{name:u.name,by:me}};else eff={manual:{name:u.name,by:me,xr:0}};
+ const ev2={kind:'play',react:true,by:me,name:u.name,ctype:'Reação',dmg:false};
+ if(pushResp(1-me,ev2,{eff})){log(`${G.p[1-me].name} pode responder a ${u.name}.`);return commit()}
+ if(eff.manual){await manualAuto(u,0);return commit()}
+ applyEff(eff,G.resp);B.respHide=0;commit()}
+function respFire(t){const W=G.resp;if(!W)return;fireTrap(t);autoEffect(t,W.ev);W.cancel=true;resolveTop(true);B.respHide=0;commit()}
+async function respIntercept(x){const A=G.resp;const a=findU(A.ev.a);if(!a)return;const cs=interceptCells(x,a);let c=cs[0];if(cs.length>1){c=await pickCell(`Interceptar: onde ${x.name} entra?`,cs);if(!c)return}
+ const t=tGet(A.ev.t);popResp();B.respHide=0;doIntercept(x,a,c,t);commit()}
+function pickCell(title,cells){return new Promise(res=>{const me=ME();const lab=c=>`coluna ${c.c+1}, ${c.r===rearRow(me)?'retaguarda':'vanguarda'}`;const m=modal(`<h3>${esc(title)}</h3><div class="qx">${cells.map((c,i)=>`<button class="pri" data-ci="${i}">${lab(c)}</button>`).join('')}<button data-mcancel>Cancelar</button></div>`,'choose');
+ m.onclick=e=>{const b=e.target.closest('[data-ci]');if(b){closeModal();res(cells[+b.dataset.ci])}if(e.target.closest('[data-mcancel]')){closeModal();res(null)}}})}
+window.__calCell=(p,cells,go,title)=>{if(!G||p!==ME()){go(cells[0]);return}setTimeout(async()=>{const c=await pickCell(title||'Escolha a casa',cells);go(c||cells[0]);commit()},0)};
+window.__calDiscard=(p,n)=>{if(!G||p!==ME()){discardChoice(p,n);return}setTimeout(async()=>{const d=await chooseCards(`Descarte ${n} carta(s)`,G.p[p].hand,n,{cancel:false});discardCards(p,d);log(`${G.p[p].name} descarta ${d.length} carta(s).`);commit()},0)};
+function respEvText(ev){if(ev.kind==='attack'){const a=findU(ev.a),t=tGet(ev.t);const tn=!t?'?':t.player!==undefined?'você':(hiddenFor(t)?'uma carta oculta':t.name);return`<b>${esc(a?(hiddenFor(a)?'Uma unidade oculta':a.name):'?')}</b> vai atacar <b>${esc(tn)}</b>.`}
+ if(ev.kind==='dmg')return`<b>${esc(ev.name)}</b> vai causar <b>${ev.n}</b> de dano em <b>${esc(ev.tname||'?')}</b>.`;
+ return`O adversário joga <b>${esc(ev.name)}</b>${ev.react?' em resposta':''}.${ev.tname?` Alvo: <b>${esc(ev.tname)}</b>.`:''}`}
+function respModal(){const me=ME();const A=G.resp;const o=respOptions(me,A.ev)||{inter:[],hand:[],prep:[],abs:[],en:[]};const P=G.p[me];
+ const sec=(t,html)=>html?`<h4>${t}</h4>${html}`:'';
+ const m=modal(`<h3>Janela de resposta</h3><p>${respEvText(A.ev)} Você tem ${P.actions} ${P.actions===1?'ação':'ações'}.</p>
+  ${sec('Interceptar (1 ação)',o.inter.length?`<div class="pick">${o.inter.map(x=>`<div class="pk" data-ri="${x.uid}">${cardHTML(x,null)}</div>`).join('')}</div>`:'')}
+  ${sec('Reações da mão',o.hand.length?`<div class="pick">${o.hand.map(u=>`<div class="pk" data-rh="${u.uid}">${cardHTML(u,null)}</div>`).join('')}</div>`:'')}
+  ${sec('Preparadas no campo',o.prep.length?`<div class="qx">${o.prep.map(t=>`<button class="pri" data-rp="${t.uid}">Disparar ${esc(t.name)}</button>`).join('')}</div>`:'')}
+  ${o.abs.length||o.en.length?`<p class="small muted">Habilidades que funcionam como Reação (${[...o.abs.map(u=>u.name),...o.en.map(e=>e.name)].map(esc).join(', ')}): feche esta janela, use-as pelo ícone ⚡ e depois clique em Passar.</p>`:''}
+  <div class="row"><button class="pri" data-rpass>Passar (deixar resolver)</button><button data-rhide>Usar outra Reação ou habilidade…</button></div>`,'resp');
+ m.onclick=e=>{const g=x=>e.target.closest(x);let el;
+  if((el=g('[data-ri]'))){closeModal();return respIntercept(findU(+el.dataset.ri))}
+  if((el=g('[data-rh]'))){closeModal();return respPlayHand(findU(+el.dataset.rh))}
+  if((el=g('[data-rp]'))){closeModal();return respFire(findU(+el.dataset.rp))}
+  if(g('[data-rpass]')){closeModal();log(`${G.p[me].name} passa.`);return resolveResp(false)}
+  if(g('[data-rhide]')){B.respHide=A.seq;closeModal();render()}}}
+
 async function clickCard(x){const me=ME();if(me<0||G.over)return;const s=B.sel;const su=s&&findU(s.uid);
  if(s&&s.mode==='trap'&&x.loc==='board')return clickCell(x.r,x.col);
  if(myTurn()&&su){
   if(s.type==='unit'&&x.owner!==me&&canAttack(su,x))return tryAttack(su,x);
   if(s.type==='hand'&&!s.mode){const k=needsTarget(su);if(k&&k!=='place'&&k!=='row'&&validTargets(me,su).includes(x))return playAt(su,x);if(k==='row'&&x.loc==='board')return playAt(su,{row:x.r})}
   if(s.type==='ability'&&abilityTargets(su,s.ab).includes(x)){useAbility(su,s.ab.id,x,s.disc);B.sel=null;commit();return peekHand(su)}}
+ if(!myTurn()&&su&&s.type==='ability'&&abilityTargets(su,s.ab).includes(x)){useAbility(su,s.ab.id,x,s.disc);B.sel=null;commit();return}
  if(x.owner===me&&x.loc==='hand'){B.sel=s&&s.uid===x.uid?null:{type:'hand',uid:x.uid};B.hide=false;B.hover=x.uid;return render()}
  if(x.owner===me&&alive(x)&&!x.trap){B.sel=s&&s.uid===x.uid?null:{type:'unit',uid:x.uid};B.hover=x.uid;return render()}
  B.hover=x.uid;render()}
@@ -475,7 +580,7 @@ async function clickCell(r,c){const me=ME();const s=B.sel;const u=s&&findU(s.uid
 async function clickBase(pi){const me=ME();const s=B.sel;const u=s&&findU(s.uid);if(!u||pi!==me)return;
  if(s.mode==='trap'){const disc=await pay(u,u.cost);if(!disc)return;if(setTrap(me,u,{base:true},disc)){B.sel=null;commit()}return}
  if(!myTurn())return;
- if(s.type==='hand'&&needsTarget(u)==='place'&&canPlay(me,u))return playAt(u,{base:true});
+ if(s.type==='hand'&&needsTarget(u)==='place'&&canPlay(me,u)){if(!canBaseTake(me,u))return toast(isUnit(u)?'Base cheia: no máximo 4 unidades (além do Líder).':'No máximo 2 Barreiras na base.');return playAt(u,{base:true})}
  if(s.type==='unit'){const m=moveTargets(u).find(m=>m.base);if(m){doMove(u,m);B.sel=null;commit()}}}
 async function act(a,el){const me=ME();const s=B.sel;const u=s&&findU(s.uid);
  if(a==='leave')return leave();
@@ -484,12 +589,16 @@ async function act(a,el){const me=ME();const s=B.sel;const u=s&&findU(s.uid);
  if(a==='cancel'){B.sel=null;return render()}
  if(a==='playnow'&&u)return playAt(u,null);
  if(a==='trap'&&u){B.sel={...s,mode:'trap'};return render()}
- if(a==='manual'&&u){const xr=await askExtra(u,u.cost.R);const disc=await pay(u,u.cost);if(!disc)return;if(playManual(me,u,disc)){if(xr&&energyAvail(me)>=xr){payR(me,xr);log(`${G.p[me].name} paga ${xr}R a mais em ${u.name}.`)}B.sel=null;commit();if(await manualAuto(u,xr))commit();peekHand(u)}return}
+ if(a==='manual'&&u){if(G.resp&&G.resp.by===me)return respPlayHand(u);const k0=effCost(me,u);const xr=await askExtra(u,k0.R);const disc=await pay(u,k0);if(!disc)return;if(playManual(me,u,disc)){if(xr&&energyAvail(me)>=xr){payR(me,xr);log(`${G.p[me].name} paga ${xr}R a mais em ${u.name}.`)}B.sel=null;
+  if(G.turn===me&&!G.resp&&(u.c.t==='Tática'||u.c.t==='Reação')){const ev={kind:'play',by:me,name:u.name,ctype:u.c.t,dmg:false};if(openResp(1-me,ev,{manual:{xr}})){log(`${G.p[1-me].name} pode responder a ${u.name}.`);commit();return}}
+  commit();if(await manualAuto(u,xr))commit();peekHand(u)}return}
  if(a==='energycard'&&u){let disc=[];if(u.cost.D){disc=await chooseCards(`Descarte ${u.cost.D} carta para jogar ${u.name}`,G.p[me].hand.filter(x=>x!==u),u.cost.D);if(!disc)return}if(energyCard(me,u,disc)){B.sel=null;commit()}return}
  if(a==='basic'){const d=await chooseCards('Descarte 1 carta para ganhar 1 Recurso Básico',G.p[me].hand,1);if(d&&d[0]&&energyBasic(me,d[0])){B.sel=null;commit()}return}
  if(a==='ab'&&u){const ab=abilities(u).find(x=>x.id===el.dataset.ab);if(!ab)return;const A=AB[u.name];let disc;if(ab.id==='ab'&&A&&A.D){disc=await chooseCards(`Descarte ${A.D} carta para usar a habilidade`,G.p[me].hand,A.D);if(!disc)return}
   if(ab.t){B.sel={type:'ability',uid:u.uid,ab,disc};return render()}useAbility(u,ab.id,null,disc);B.sel=null;commit();if(ab.id==='gen'){const g0=genAb(u);const mc=g0&&g0.txt.match(/Consertar (\d) numa construção( ou unidade Droide)? sua/i);if(mc){const list=inPlay(ME()).filter(x=>x.dmg>0&&(x.c.t==='Construção'||(mc[2]&&x.c.cl==='Droide')));const t=await pickTarget(`${u.name}: Consertar ${mc[1]}`,list,false);if(t){t.dmg=Math.max(0,t.dmg-(+mc[1]));log(`${u.name} conserta ${mc[1]} de dano em ${t.name}.`);commit()}}}
  if(ab.id==='gen'){const g=genAb(u);const m=g&&g.txt.match(/cause (\d) de dano numa unidade inimiga adjacente/i);if(m){const t=await pickTarget(`${u.name}: unidade inimiga adjacente (${m[1]} de dano)`,orthAdjUnits(u,OPP()).filter(x=>!hiddenFor(x)),false);if(t){const d=dealDamage(null,t,+m[1]);log(`${u.name}: ${d} de dano em ${t.name}.`);checkDeaths();commit()}}}return peekHand(u)}
+ if(a==='respopen'){B.respHide=0;return render()}
+ if(a==='resppass'&&G.resp&&G.resp.by===me){log(`${G.p[me].name} passa.`);return resolveResp(false)}
  if(a==='end')return endMyTurn()}
 async function endMyTurn(){const me=ME();if(!myTurn())return;const ex=handExcess(me);if(ex){const d=await chooseCards(`Limite de mão: descarte ${ex} carta(s)`,G.p[me].hand,ex,{cancel:false});discardCards(me,d)}
  B.sel=null;endTurn();if(!G.over)startTurn(1-me);commit()}
@@ -578,7 +687,7 @@ document.addEventListener('change',e=>{if(e.target.id==='zoomChk'){B.zoomOn=e.ta
  if(e.target.id==='fieldDk'){B.fieldDk=+e.target.value;lsSet(FK,B.fieldDk)}
  if(e.target.id==='artChk'){B.artOn=e.target.checked;lsSet(AK,B.artOn);document.documentElement.classList.toggle('arton',B.artOn);if(G)render()}});
 
-window.__calDebug={commit:()=>commit(),findU,askTraps,peekHand,me:()=>ME(),act,manualAuto,girinoAsk,clickCard,B};
+window.__calDebug={commit:()=>commit(),tryAttack,resolveResp,respOptions,startAttack,respPlayHand,afterMove,setDefense,pushResp,findU,askTraps,peekHand,me:()=>ME(),act,manualAuto,girinoAsk,clickCard,B};
 addEventListener('calamitas-art',()=>{try{if(G)render()}catch(e){}});
 window.CalBattle={show(){if(!window.CalShared||!CalShared.D()){setTimeout(()=>this.show(),300);return}init();if(B.view==='lobby')renderLobby()}};
 }
