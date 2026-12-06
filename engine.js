@@ -5,17 +5,19 @@ const ownRows=p=>[vanRow(p),rearRow(p)];
 const ORTH=[[1,0],[-1,0],[0,1],[0,-1]];
 let G=null, UID=1;
 const OPT={adj:'orth',baseDiscount:true,draw:'first1',noSick:false,voar:'rev',grupoLarva:true};
+// Alcance: até 2 casas em linha reta (frente, trás ou lados) ou 1 na diagonal
+function alcReach(dr,dc){return(dr===0&&dc>=1&&dc<=2)||(dc===0&&dr>=1&&dr<=2)||(dr===1&&dc===1)}
 function meleeReach(dr,dc){return OPT.adj==='col'?(dc===0&&dr===1):OPT.adj==='orth'?(dr+dc===1):(dr<=1&&dc<=1)}
 
 function parseCost(s){let R=0,D=0;if(!s||s==='-'||s==='None')return{R,D};for(const part of String(s).split(';')){const m=part.trim().match(/^(\d*)([RD])$/);if(m){const n=+(m[1]||1);if(m[2]==='R')R+=n;else D+=n}}return{R,D}}
 function kwOf(c){const t=(c.h||'').toLowerCase();const num=re=>{const m=t.match(re);return m?+m[1]:0};const inim=t.match(/inimigo (\S+) (\d)/);
  return{voar:c.t!=='Modificação'&&/(^|[.;]\s*)voar\b/.test(t),interceptar:/interceptar/.test(t)&&(c.t==='Unidade'||c.t==='Construção'),alcance:/longo alcance/.test(t)?0:(/\balcance\b/.test(t)&&c.t==='Unidade'?(num(/alcance (\d)/)||1):0),longo:/longo alcance/.test(t)&&c.t==='Unidade',antecip:/antecipa/.test(t)&&c.t==='Unidade',inic:/iniciativa/.test(t)&&c.t!=='Tática',escudo:num(/escudo (\d)/),
- veneno:num(/veneno (\d)/),atropelar:/^atropelar|; ?atropelar/.test(t),sangue:/sangue na [áa]gua/.test(t),aquatico:/aqu[áa]tico/.test(t),rasante:/rasante/.test(t),
+ veneno:num(/veneno (\d)/),atropelar:/^atropelar|; ?atropelar/.test(t),sangue:/sangue na [áa]gua/.test(t),aquatico:/aqu[áa]tico/.test(t),rasante:/rasante|mobilidade/.test(t),
  tocaia:/tocaia/.test(t),segundo:/segundo f[ôo]lego/.test(t),contra:/contra[- ]ataque/.test(t)?(num(/contra[- ]ataque (\d)/)||2):0,defensor:/defensor/.test(t)&&c.t==='Unidade',cerco:/cerco/.test(t)&&c.t!=='Tática'?(num(/cerco (\d)/)||1):0,
- ecdise:/ecdise/.test(t),barreira:/barreira/.test(t)&&c.t==='Construção',onboard:/pode ser colocada no tabuleiro/.test(t),antiaereo:/anti-?a[ée]reo/.test(t),
+ ecdise:/ecdise/.test(t),barreira:/barreira/.test(t)&&c.t==='Construção',onboard:/pode ser colocada no (tabuleiro|campo de batalha)/.test(t),rebanho:/(^|[.;]\s*)rebanho\b/.test(t)&&c.t==='Unidade',escapista:(t.match(/escapista (\d*[rd])/)||[])[1]||'',antiaereo:/anti-?a[ée]reo/.test(t),
  agua:c.cat==='Água'||/conta como uma carta [áa]gua/.test(t),unico:/^único/.test(t)||/herói/i.test(c.cat||''),
  provocar:/provocar/.test(t),camuflagem:/camuflagem/.test(t)&&c.t==='Unidade',multi:/multi-?ataque/.test(t)&&c.t==='Unidade',critico:/golpe cr[íi]tico/.test(t)?(num(/golpe cr[íi]tico (\d)/)||2):0,
- frenetico:/fren[ée]tico/.test(t),furia:num(/f[úu]ria (\d)/),inimigo:inim?{k:inim[1].replace(/[;.,]/g,''),n:+inim[2]}:null,sabotador:/sabotador/.test(t),sniper:/^sniper|; ?sniper/.test(t)&&c.t==='Unidade',
+ frenetico:/fren[ée]tico/.test(t),furia:num(/f[úu]ria (\d)/),inimigo:inim?{k:inim[1].replace(/[;.,]/g,''),n:+inim[2]}:null,sabotador:/sabotador/.test(t),infiltrador:/infiltrador/.test(t)&&c.t==='Unidade',sniper:/^sniper|; ?sniper/.test(t)&&c.t==='Unidade',
  regen:num(/regenerar (\d)/),sessil:/s[ée]ssil/.test(t),eclosao:num(/eclos[ãa]o (\d)/),tinta:/\btinta\b/.test(t)&&c.t==='Unidade',guarda:num(/guarda (\d)/),move2:/pode se mover at[ée] 2 casas/.test(t),
  sombras:/não pode ser alvo de habilidades, táticas/.test(t),pinned:/não pode se mover/.test(t)&&c.t==='Unidade'&&/^grupo; não pode se mover/.test(t)}}
 function totalCost(c){const k=parseCost(c.cost);return k.R+k.D}
@@ -62,7 +64,7 @@ const kwN=(u,k)=>Math.max(+u.kw[k]||0,...u.mods.map(m=>m.kw&&+m.kw[k]||0),+u.tKw
 function hasAgua(p){return !!G.p[p].aguaTurn||G.p[p].energy.some(e=>e.agua)||G.p[p].docs.some(d=>d.kw.agua)||inPlay(p).some(x=>x.kw.agua)}
 function hasSangue(u){return u.kw.sangue||leaderKw(u,'sangue')||(u.c.cl==='Characus'&&inPlay(u.owner).some(x=>x.name==='Piranha Rainha'&&x!==u))}
 function hasAtrop(u){return hasK(u,'atropelar')||(hasDoc(u.owner,'Frenesi Alimentar')&&hasSangue(u))}
-const hasCerco=u=>hasK(u,'cerco')||hasK(u,'sabotador');
+const hasCerco=u=>hasK(u,'cerco');
 function canBeTargetedBy(t,p){return!(t.owner!==p&&t.kw.sombras)}
 function buffSum(u,k){return u.buffs.reduce((s,b)=>s+(b[k]||0),0)}
 function atk(u){let a=(u.c.a||0)+u.cnt+(u.pA||0)+u.tA+buffSum(u,'a')+leaderStat(u,'a');for(const m of u.mods)a+=m.a||0;
@@ -73,7 +75,7 @@ function atk(u){let a=(u.c.a||0)+u.cnt+(u.pA||0)+u.tA+buffSum(u,'a')+leaderStat(
   if(nat==='Peixes'&&hasDoc(p,'Lei do Cardume')&&totalCost(u.c)===0)a+=1;
   if(nat==='Mamíferos'&&hasCons(p,'Totem Força'))a+=1;
   if(nat==='Mamíferos'&&orthAdjUnits(u,p).some(x=>x.name==='Coração de Leão'))a+=1;
-  if(u.name==='Leoa Soldado')a+=units(p).filter(x=>x.name==='Leoa Soldado'&&x!==u&&x.loc==='board').length;
+  if(u.kw.rebanho)a+=units(p).filter(x=>x.name===u.name&&x!==u&&x.loc==='board').length;
   if(u.name==='Formiga Soldado')a+=units(p).filter(x=>x.c.cl==='Formicus'&&x!==u&&x.loc==='board').length;
   if(nat==='Insetos'&&hasDoc(p,'Horda Devastadora'))a+=Math.min(2,units(p).filter(x=>x.c.nat==='Insetos'&&x!==u).length);
   if(u.c.cl==='Droide'&&hasCons(p,'Torre Overboost'))a+=1;
@@ -90,7 +92,7 @@ function dfn(u){let d=(u.c.d||0)+u.cnt+(u.pD||0)+u.tD+buffSum(u,'d')+leaderStat(
   if(u.kw.aquatico&&hasAgua(p))d+=1;
   if(nat==='Mamíferos'&&hasCons(p,'Totem Proteção'))d+=1;
   if(nat==='Mamíferos'&&orthAdjUnits(u,p).some(x=>x.name==='Coração de Leão'))d+=1;
-  if(u.name==='Leoa Soldado')d+=units(p).filter(x=>x.name==='Leoa Soldado'&&x!==u&&x.loc==='board').length;
+  if(u.kw.rebanho)d+=units(p).filter(x=>x.name===u.name&&x!==u&&x.loc==='board').length;
   if(nat==='Répteis'&&hasDoc(p,'Bênção dos Tartus'))d+=1;
   if(/soldado/i.test(u.c.cat||'')&&hasDoc(p,'Lei Marcial'))d+=1;
   if(nat==='Mutantes'&&u.mods.length&&hasDoc(p,'Evolução Forçada'))d+=1;
@@ -104,7 +106,7 @@ function dfn(u){let d=(u.c.d||0)+u.cnt+(u.pD||0)+u.tD+buffSum(u,'d')+leaderStat(
 const remaining=u=>dfn(u)-u.dmg;
 function energyAvail(p){const P=G.p[p];return P.pool+P.energy.filter(e=>!e.tapped).reduce((s,e)=>s+e.gen,0)}
 function canAffordK(p,k){return k.R<=energyAvail(p)&&k.D<=G.p[p].hand.length-1}
-function baseCost(u){const k={R:u.cost.R,D:u.cost.D};if(OPT.baseDiscount&&u.c.t==='Unidade'){if(k.D>0)k.D--;else if(k.R>0)k.R--}return k}
+function baseCost(u){const k={R:u.cost.R,D:u.cost.D};if(OPT.baseDiscount&&u.c.t==='Unidade'&&k.R>0)k.R--;return k}
 function canAfford(p,u){const k=effCost(p,u);return canAffordK(p,k)||(u.c.t==='Unidade'&&canAffordK(p,baseCost(u)))}
 // custo com descontos de Líder (Kasai, Vexa, Ixaru)
 function roundNo(){return Math.ceil((G.turnNo||1)/2)}
@@ -126,7 +128,7 @@ function uniqueBlocked(p,u){return u.kw.unico&&inPlay(p).concat(G.p[p].docs).som
 function isSick(u){return isUnit(u)&&u.fresh&&!hasK(u,'antecip')&&!(OPT.noSick&&G.turnNo>=3)}
 
 // ----- dano e morte -----
-function dealDamage(src,t,n){if(n<=0||!alive(t))return 0;if(src&&t.c.t==='Construção'&&hasCerco(src))n+=Math.max(kwN(src,'cerco'),hasK(src,'sabotador')?1:0);n-=kwN(t,'escudo');if(t.prevent){const pv=Math.min(t.prevent,n);t.prevent-=pv;n-=pv}if(n<=0)return 0;t.dmg+=n;return n}
+function dealDamage(src,t,n){if(n<=0||!alive(t))return 0;if(src&&t.c.t==='Construção'&&hasCerco(src))n+=kwN(src,'cerco');n-=kwN(t,'escudo');if(t.prevent){const pv=Math.min(t.prevent,n);t.prevent-=pv;n-=pv}if(n<=0)return 0;t.dmg+=n;return n}
 function removeFrom(u){if(u.loc==='trap'){const T=G.traps||[];const i=T.indexOf(u);if(i>=0)T.splice(i,1)}else if(u.loc==='board'){G.board[u.r][u.col]=null}else if(u.loc==='base'){const B=G.p[u.owner].base;B.splice(B.indexOf(u),1)}}
 function destroy(u,killer){if(u.isLeader&&u.dmg<dfn(u)){log(`${u.name} é um Líder: só sai de jogo por dano.`);return}removeFrom(u);if(u.isLeader){log(`${u.name}, Líder de ${G.p[u.owner].name}, caiu!`);if(!G.over){G.over={winner:1-u.owner};log(`${G.p[1-u.owner].name} venceu!`)}}u.loc='grave';if(u.c.cat!=='Ficha')G.p[u.owner].grave.push(u.name);log(`${u.name} (${G.p[u.owner].name}) foi destruída.`);if(isUnit(u)){G.deathsThisTurn++;onDeath(u,killer)}}
 function checkDeaths(killer){let again=true;while(again){again=false;
@@ -136,7 +138,9 @@ function checkDeaths(killer){let again=true;while(again){again=false;
   if(u.doomed&&!G.endingTurn)continue;
   destroy(u,killer);again=true}}}}
 // Regenerar X: quando seria destruída, paga X e volta com 1 de Defesa (uma vez por turno)
-function tryRegen(u){if(!u.kw.regen||u.isLeader||u.regenUsedTurn===G.turnNo||energyAvail(u.owner)<u.kw.regen||dfn(u)<1)return false;payR(u.owner,u.kw.regen);u.dmg=dfn(u)-1;u.regenUsedTurn=G.turnNo;log(`${u.name} regenera (paga ${u.kw.regen}R) e fica com 1 de Defesa.`);return true}
+function canRegen(u){return!!u.kw.regen&&!u.isLeader&&u.regenUsedTurn!==G.turnNo&&energyAvail(u.owner)>=u.kw.regen&&dfn(u)>=1&&!u.regenNo}
+function tryRegen(u){if(!canRegen(u))return false;G.regenAsk=G.regenAsk||[];if(!G.regenAsk.includes(u.uid)){G.regenAsk.push(u.uid);log(`${u.name} seria destruída: ${G.p[u.owner].name} decide se paga Regenerar.`)}return true}
+function doRegen(u,yes){G.regenAsk=(G.regenAsk||[]).filter(x=>x!==u.uid);if(!G.regenAsk.length)G.regenAsk=null;if(!alive(u))return;if(yes&&canRegen(u)){payR(u.owner,u.kw.regen);u.dmg=dfn(u)-1;u.regenUsedTurn=G.turnNo;log(`${u.name} regenera (paga ${u.kw.regen}R) e fica com 1 de Defesa.`)}else{u.regenNo=true;log(`${G.p[u.owner].name} não regenera ${u.name}.`);checkDeaths();u.regenNo=false}}
 function hurtPlayer(p,n,src){if(n<=0)return;const L0=leaderOf(p);if(G.p[p].leader){if(L0){L0.dmg+=n;log(`${L0.name} (Líder de ${G.p[p].name}) sofre ${n} de dano${src?` de ${src.name}`:''} (vida ${lifeOf(p)}).`);checkDeaths()}return}G.p[p].life-=n;log(`${G.p[p].name} sofre ${n} de dano${src?` de ${src.name}`:''} (vida ${G.p[p].life}).`);checkWin()}
 function healPlayer(p,n){const P=G.p[p];if(P.leader){const L=leaderOf(p);if(L&&L.dmg>0){const h=Math.min(n,L.dmg);L.dmg-=h;log(`${L.name} recupera ${h} de vida (vida ${lifeOf(p)}).`)}return}const before=P.life;P.life=Math.min(30,P.life+n);if(P.life>before)log(`${P.name} ganha ${P.life-before} de vida (vida ${P.life}).`)}
 function checkWin(){for(const i of[0,1])if(G.p[i].life<=0&&!G.over){G.over={winner:1-i};log(`${G.p[1-i].name} venceu!`)}}
@@ -150,17 +154,17 @@ function onDeath(u,killer){const p=u.owner,opp=1-p;
 
 // ----- ataque -----
 function voarOk(a,t){if(OPT.voar==='mob'||OPT.voar==='mob2')return true;return!hasK(t,'voar')||hasK(a,'voar')||a.kw.alcance||hasK(a,'alcance')||a.kw.longo||hasK(a,'longo')||a.kw.antiaereo||hasK(a,'sniper')}
-function reachOk(a,t){if(hasK(a,'sniper'))return true;if(a.kw.longo||hasK(a,'longo')){if(t.loc==='board')return true;if(t.loc==='base'&&a.loc==='board'){const o=1-a.owner;return ownRows(o).includes(a.r)}return false}
+function reachOk(a,t){if(hasK(a,'sniper')&&a.loc==='board')return true;if((a.kw.longo||hasK(a,'longo'))&&a.loc==='board'){if(t.loc==='board')return true;if(t.loc==='base')return a.r===rearRow(1-a.owner);return false}
  const opp=1-a.owner;if(t.loc==='base')return a.loc==='board'&&a.r===rearRow(opp);
  if(a.loc==='base')return isUnit(a)&&t.r===rearRow(a.owner);
- const dr=Math.abs(a.r-t.r),dc=Math.abs(a.col-t.col);const al=Math.max(a.kw.alcance,kwN(a,'alcance'));return al?dc<=al:meleeReach(dr,dc)}
+ const dr=Math.abs(a.r-t.r),dc=Math.abs(a.col-t.col);const al=Math.max(a.kw.alcance,kwN(a,'alcance'));return al?alcReach(dr,dc):meleeReach(dr,dc)}
 function rawCanAttack(a,t){if(G.over||G.turn!==a.owner)return false;if(t&&t.trap)return false;
  if(a.moved&&(a.kw.alcance||kwN(a,'alcance')||a.kw.longo||hasK(a,'longo')))return false;
  if(a.attacked||a.tapped||a.kw.barreira||atk(a)<=0||a.noAttackUntil>=G.turnNo)return false;
  if(isSick(a))return false;
  if(a.c.t==='Construção'&&a.loc!=='board')return false;
  const opp=1-a.owner;
- if(t.player!==undefined)return t.player===opp&&!G.p[opp].leader&&((a.loc==='board'&&a.r===rearRow(opp))||hasK(a,'sniper'));
+ if(t.player!==undefined)return t.player===opp&&!G.p[opp].leader&&((a.loc==='board'&&a.r===rearRow(opp))||(hasK(a,'sniper')&&a.loc==='board'));
  if(a.name==='Exelentus'&&!t.isLeader)return false;
  if(!alive(t)||t.owner!==opp)return false;
  if(!(OPT.baseVoar&&a.loc==='base')&&!voarOk(a,t))return false;
@@ -168,14 +172,18 @@ function rawCanAttack(a,t){if(G.over||G.turn!==a.owner)return false;if(t&&t.trap
 // Ataque à base: primeiro as Barreiras da base (muralha), depois quem tem Provocar; sem nenhuma das duas, o atacante escolhe
 const isWallT=t=>t&&t.loc==='base'&&t.kw&&t.kw.barreira;
 function baseWallBlocks(a,t){const o=1-a.owner;if(!(t.player!==undefined||t.loc==='base'))return false;if(isWallT(t))return false;return G.p[o].base.some(x=>x!==t&&isWallT(x)&&alive(x)&&rawCanAttack(a,x))}
-function canAttack(a,t){if(!rawCanAttack(a,t))return false;if(baseWallBlocks(a,t))return false;if(isWallT(t))return true;if(t.player!==undefined)return!inPlay(1-a.owner).some(x=>hasK(x,'provocar')&&rawCanAttack(a,x));
- const opts=inPlay(1-a.owner).filter(x=>x!==t&&rawCanAttack(a,x));
- if(!hasK(t,'provocar')&&opts.some(x=>hasK(x,'provocar')))return false;
+function canAttack(a,t){if(!rawCanAttack(a,t))return false;const o=1-a.owner;
+ const prov=inPlay(o).filter(x=>hasK(x,'provocar')&&rawCanAttack(a,x)),walls=hasK(a,'infiltrador')?[]:G.p[o].base.filter(x=>isWallT(x)&&rawCanAttack(a,x));
+ if(t.player!==undefined)return!prov.length&&!walls.length;
+ if(prov.includes(t)||walls.includes(t))return true;
+ if(prov.length)return false;
+ if(walls.length&&t.loc==='base')return false;
+ const opts=inPlay(o).filter(x=>x!==t&&rawCanAttack(a,x));
  if(hasK(t,'camuflagem')&&opts.some(x=>!hasK(x,'camuflagem')))return false;
  return true}
-// Invasão = ataque contra a base, o Líder ou o jogador. Quem defende pode bloquear com 1 unidade da base (1 ação); cada unidade bloqueia uma vez por turno.
+// Invasão: ao entrar na retaguarda inimiga. Até 2 unidades da base atacam o invasor (1 ação cada); quem defende fica virado e não ataca no próximo turno.
 const isInvasion=t=>t&&(t.player!==undefined||t.loc==='base');
-function canDefend(b,inv){return!G.over&&G.turn!==b.owner&&b.loc==='base'&&isUnit(b)&&alive(b)&&!b.tapped&&!b.defUsed&&atk(b)>0&&G.p[b.owner].actions>=1&&alive(inv)&&inv.owner!==b.owner&&inv.loc==='board'&&inv.r===rearRow(b.owner)&&(OPT.baseVoar||voarOk(b,inv))}
+function canDefend(b,inv){return(inv.defBy||0)<2&&!G.over&&G.turn!==b.owner&&b.loc==='base'&&isUnit(b)&&alive(b)&&!b.tapped&&!b.defUsed&&atk(b)>0&&G.p[b.owner].actions>=1&&alive(inv)&&inv.owner!==b.owner&&inv.loc==='board'&&inv.r===rearRow(b.owner)&&(OPT.baseVoar||voarOk(b,inv))}
 function interceptCells(x,a){if(a.loc!=='board')return[];const o=[];for(const[dr,dc]of ORTH){const r=a.r+dr,c=a.col+dc;if(cell(r,c)===null&&ownRows(x.owner).includes(r))o.push({r,c})}return o}
 function canIntercept(x,a,t){return!G.over&&G.turn!==x.owner&&alive(x)&&hasK(x,'interceptar')&&!x.tapped&&!x.defUsed&&x!==t&&!isSessil(x)&&G.p[x.owner].actions>=1&&alive(a)&&a.owner!==x.owner&&isInvasion(t)&&interceptCells(x,a).length>0}
 function doIntercept(x,a,c,t){if(!canIntercept(x,a,t))return false;G.p[x.owner].actions--;x.defUsed=true;removeFrom(x);placeOnBoard(x,c.r,c.c);a.attacked=true;log(`Interceptar: ${x.name} entra na frente de ${a.name} e vira o alvo.`);combat(a,x);return true}
@@ -183,7 +191,7 @@ function canStrikeBack(t,a){if(!(isUnit(t)||t.c.t==='Construção')||t.kw.barrei
  if(t.loc==='base')return isUnit(t)&&(OPT.voar==='rev'||OPT.voar==='revd'||voarOk(t,a))&&a.loc==='board'&&a.r===rearRow(t.owner);
  if(t.loc!=='board')return false;if(!(OPT.voar==='rev'||OPT.voar==='revd')&&!voarOk(t,a))return false;
  if(a.loc==='base')return true;
- const dr=Math.abs(a.r-t.r),dc=Math.abs(a.col-t.col);const al=Math.max(t.kw.alcance,kwN(t,'alcance'));if(t.kw.longo||hasK(t,'longo'))return true;return al?dc<=al:meleeReach(dr,dc)}
+ const dr=Math.abs(a.r-t.r),dc=Math.abs(a.col-t.col);const al=Math.max(t.kw.alcance,kwN(t,'alcance'));if(t.kw.longo||hasK(t,'longo'))return true;return al?alcReach(dr,dc):meleeReach(dr,dc)}
 function attackTargets(a){const o=[];const opp=1-a.owner;for(const t of inPlay(opp))if(canAttack(a,t))o.push(t);if(canAttack(a,{player:opp}))o.push({player:opp});return o}
 function orthAdjUnits(t,owner){const o=[];if(t.loc!=='board')return o;for(const[dr,dc]of ORTH){const x=cell(t.r+dr,t.col+dc);if(x&&x.owner===owner&&isUnit(x))o.push(x)}return o}
 function reveal(u){if(u.hidden){u.hidden=false;log(`${u.name} é revelada!`)}}
@@ -224,7 +232,7 @@ function combat(a,t,opts={}){reveal(a);
  if(!opts.second&&hasK(a,'multi')&&alive(a)&&!G.over){const t2=orthAdjUnits(t.loc==='board'?t:{loc:'x'},t.owner).find(x=>x!==t&&rawCanAttack(a,x))||inPlay(t.owner).find(x=>x!==t&&alive(x)&&rawCanAttack(a,x)&&x.loc==='board'&&t.loc==='board'&&Math.abs(x.r-t.r)+Math.abs(x.col-t.col)===1);
   if(t2){log(`${a.name}: Multi-Ataque!`);combat(a,t2,{second:true})}}}
 // na base, o excedente vai para quem tem Provocar, depois para a Barreira; sem nenhuma, para o adversário
-function baseNext(t){const B=G.p[t.owner].base.filter(x=>x!==t&&alive(x)&&!x.isLeader);return B.find(x=>x.kw.barreira)||B.find(x=>hasK(x,'provocar'))||null}
+function baseNext(t){const B=G.p[t.owner].base.filter(x=>x!==t&&alive(x)&&!x.isLeader);return B.find(x=>x.kw.barreira||hasK(x,'provocar'))||null}
 function behindOf(t){if(t.loc!=='board')return null;const rr=rearRow(t.owner);if(t.r===rr)return null;const dir=rr>t.r?1:-1;const x=cell(t.r+dir,t.col);return x&&x.owner===t.owner&&alive(x)&&!x.trap&&(isUnit(x)||x.c.t==='Construção')?x:null}
 function checkDeathsCombat(a,t){for(const u of[...boardCards(),...G.p[0].base,...G.p[1].base])if(!u.trap&&dfn(u)<=u.dmg){const killer=u===t?a:u===a?t:null;
   if(tryRegen(u))continue;
@@ -233,7 +241,10 @@ function checkDeathsCombat(a,t){for(const u of[...boardCards(),...G.p[0].base,..
 function onPlayerHit(a){if(['Patrulheiro Dedicado','Mestre das Trocas'].includes(a.name)){draw(G.p[a.owner]);log(`${a.name}: compra 1 carta.`)}
  if(a.name==='Esquadrão de Ataque'){const P=G.p[a.owner];const i=P.deck.findIndex(n=>CARDS[n].cl==='Waspus'&&CARDS[n].t==='Unidade');if(i>=0){const n=P.deck.splice(i,1)[0];shuffle(P.deck);const x=mk(n,a.owner);x.loc='hand';P.hand.push(x);log('Esquadrão de Ataque busca outra Waspus.')}}}
 function doAttack(a,t){if(!canAttack(a,t))return false;a.attacked=true;combat(a,t);return true}
-function doDefend(b,inv){if(!canDefend(b,inv))return false;G.p[b.owner].actions--;b.defUsed=true;log(`Defesa da base: ${b.name} ataca o invasor.`);combat(b,inv);return true}
+// Sabotador: ao invadir, se sobreviver à Defesa da base, causa dano igual ao Ataque numa construção inimiga (uma vez por invasão)
+function sabTargets(u){const o=1-u.owner;if(hasDoc(o,'Elevação das Águas'))return[];return inPlay(o).filter(x=>x.c.t==='Construção'&&alive(x)&&!x.trap&&canBeTargetedBy(x,u.owner))}
+function doSabotage(u,t){if(!alive(u)||!t||!alive(t))return;const n=dealDamage(u,t,atk(u));log(`Sabotador: ${u.name} causa ${n} de dano em ${t.name}.`);checkDeaths()}
+function doDefend(b,inv){if(!canDefend(b,inv))return false;G.p[b.owner].actions--;b.defUsed=true;inv.defBy=(inv.defBy||0)+1;b.tapped=true;b.stayTapped=G.turnNo+1;b.noAttackUntil=Math.max(b.noAttackUntil||0,G.turnNo+1);log(`Defesa da base: ${b.name} ataca o invasor.`);combat(b,inv);return true}
 
 // ----- movimento -----
 function pinnedBy(u){if(hasDoc(1-u.owner,'Teias Escondidas'))return true;return orthAdjUnits(u,1-u.owner).some(x=>x.name==='Caracol do Rastro Viscoso')}
@@ -426,8 +437,9 @@ function useQuick(u,i,k){const q=quickAbs(u)[i];const P=G.p[u.owner];k=Math.max(
  else done=false;
  log(`${u.name}: paga ${q.R*k}R${k>1?` (${k} vezes)`:''}. ${t}${done?'':' (efeito manual)'}.`);return true}
 function hasActivation(u){return!!(AB[u.name]||genAb(u)||(u.kw.ecdise&&!u.ecdUsed)||quickAbs(u).length)}
-const isReactAb=u=>{const a=AB[u.name];return!!(a&&a.react)||/pode ser usad[ao] como rea[çc][ãa]o/i.test(u.c.h||'')};
+const isReactAb=u=>{const a=AB[u.name];return!!(a&&a.react)||!!u.kw.escapista||/pode ser usad[ao] como rea[çc][ãa]o/i.test(u.c.h||'')};
 function abilities(u){if(G.over||!alive(u))return[];const mine=G.turn===u.owner;if(!mine&&!isReactAb(u))return[];const o=[];const P=G.p[u.owner];if(P.actions<1)return o;if(isSick(u)&&mine)return o;
+ if(u.kw.escapista&&isUnit(u)&&!u.isLeader){const k=parseCost(u.kw.escapista.toUpperCase());if(k.R<=energyAvail(u.owner)&&k.D<=P.hand.length)o.push({id:'escape',label:`${u.kw.escapista.toUpperCase()}, Escapista: volta para a mão (Reação)`,t:null})}
  if(mine&&u.kw.ecdise&&!u.ecdUsed&&u.dmg>0&&!u.attacked&&!u.tapped&&energyAvail(u.owner)>=1)o.push({id:'ecdise',label:'1R, Ecdise (uma vez): cura todo o dano e +1/+1',t:null});
  const a=AB[u.name];if(a){if(a.tap&&(u.tapped||u.attacked&&isUnit(u)))return o;if(a.board&&u.loc!=='board')return o;if(a.once&&u.onceUsed===G.turnNo)return o;
   if((a.R||0)>energyAvail(u.owner)||(a.D||0)>P.hand.length)return o;if(a.cond&&!a.cond(u))return o;if(!mine&&!a.react)return o;o.push({id:'ab',label:a.label,t:a.t||null})}
@@ -438,6 +450,7 @@ function abilityTargets(u,ab){if(ab.id!=='ab')return[];const a=AB[u.name];const 
 function useAbility(u,id,t,disc){const ab=abilities(u).find(a=>a.id===id);if(!ab)return false;if(ab.t&&!abilityTargets(u,ab).includes(t))return false;
  const P=G.p[u.owner];P.actions--;
  if(id==='ecdise'){payR(u.owner,1);u.tapped=true;u.dmg=0;u.cnt++;u.ecdUsed=true;log(`${u.name} usa Ecdise.`);if(u.name==='Lagosta Imortal'){draw(P);draw(P);log('Lagosta Imortal: compra 2 cartas.')}if(hasCons(u.owner,'Berçário de Muda')&&P.bercT!==G.turnNo){P.bercT=G.turnNo;draw(P);log('Berçário de Muda: compra 1 carta.')}checkDeaths();return true}
+ if(id==='escape'){const k=parseCost(u.kw.escapista.toUpperCase());if(k.R)payR(u.owner,k.R);if(k.D){const d=disc&&disc.length?disc:P.hand.slice().sort((a,b)=>totalCost(a.c)-totalCost(b.c)).slice(0,k.D);discardCards(u.owner,d.slice(0,k.D))}log(`${u.name} usa Escapista.`);bounce(u);return true}
  if(id==='gen'){const g=genAb(u);if(g.R)payR(u.owner,g.R);u.tapped=true;log(`${u.name} ativa. Efeito manual: ${g.txt}`);return true}
  const a=AB[u.name];if(a.R)payR(u.owner,a.R);if(a.D){const d=disc&&disc.length?disc:[aiPickDiscard(u.owner)];discardCards(u.owner,d.slice(0,a.D))}
  if(a.tap)u.tapped=true;if(a.once)u.onceUsed=G.turnNo;
@@ -446,7 +459,7 @@ function useAbility(u,id,t,disc){const ab=abilities(u).find(a=>a.id===id);if(!ab
 
 // ----- turnos -----
 function startTurn(p){G.turn=p;G.turnNo++;G.deathsThisTurn=0;const P=G.p[p];
- for(const u of inPlay(p)){u.fresh=false;u.moved=false;u.attacked=false;u.tapped=false;u.sfUsed=false;u.tintaUsed=false}
+ for(const u of inPlay(p)){u.fresh=false;u.moved=false;u.attacked=false;u.tapped=(u.stayTapped||0)>=G.turnNo;u.defBy=0;u.sfUsed=false;u.tintaUsed=false}
  for(const u of inPlay(1-p)){u.defUsed=false;u.tintaUsed=false}
  for(const e of P.energy)e.tapped=false;P.actions=5;P.pool=0;P.energyPlayed=false;P.playedUnit=false;
  log(`— Turno ${G.turnNo}: ${P.name} —`);
