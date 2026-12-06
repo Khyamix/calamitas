@@ -127,7 +127,7 @@ async function openGame(code,quiet){
 /* ---------- consultas de interface ---------- */
 const ME=()=>B.me, OPP=()=>1-B.me;
 function findU(uid){if(!G)return null;return units0().find(u=>u.uid===uid)||null}
-function myTurn(){return G&&G.phase==='play'&&!G.over&&G.turn===ME()&&!G.pending&&!G.trapAsk&&!G.resp&&!G.manualDue&&!G.regenAsk&&!G.sabAsk}
+function myTurn(){return G&&G.phase==='play'&&!G.over&&G.turn===ME()&&!G.pending&&!G.trapAsk&&!G.resp&&!G.manualDue&&!G.regenAsk&&!G.sabAsk&&!G.madAsk&&!(G.whQ&&G.whQ.length)}
 const hiddenFor=u=>u.hidden&&u.owner!==ME();
 function costTxt(u){const k=u.cost;const a=[];if(k.D)a.push(k.D+'D');if(k.R)a.push(k.R+'R');return a.join(' ')||'–'}
 function highlights(){const h={cells:new Set(),uids:new Set(),player:false,base:false,rows:false};const s=B.sel;if(!s||!G||G.over)return h;const me=ME();
@@ -169,7 +169,7 @@ function frameHTML(u,mode,o={}){const c=u.c,me=ME(),isU=(c.t==='Unidade'||c.t===
  const zz=S.sick?'<i class="zz" title="Enjoo: entrou neste turno, ainda não ataca nem ativa">💤</i>':'';
  const mk=S.mk?`<i class="g gm" title="Marcadores permanentes">${S.mk}</i>`:'';
  const md=u.mods&&u.mods.length?`<i class="md" title="${esc(u.mods.map(m=>m.name).join(', '))}">+${u.mods.length} mod</i>`:'';
- const eg=u.eggs?`<i class="eg">ovos ${u.eggs}</i>`:'';
+ const eg=(u.eggs?`<i class="eg">ovos ${u.eggs}</i>`:'')+(u.whisper?`<i class="eg" style="background:#5b2d82;color:#fff" title="Sussurro: com 3, ataca o próprio dono">sussurro ${u.whisper}</i>`:'');
  const att=`data-uid="${u.uid}" style="--nc:${NATCOL[c.nat]||'#999'};--ec:${(R.ENCOL||{})[c.nat]||NATCOL[c.nat]||'#999'};--tc:${TYPECOL[c.t]||'#777'}"`;
  if(mode==='sq'){const k=u.cost||{};
   return`<div class="${cls.join(' ')}" ${att} title="${esc(c.n)}">${art}<span class="snm">${esc(c.n)}</span>
@@ -187,7 +187,7 @@ function trapBadge(r,c){const t=(G.traps||[]).find(t=>!t.base&&t.r===r&&t.col===
 function stripHTML(pi,h){const P=G.p[pi],me=pi===ME();const name=B.doc.seats[pi]?B.doc.seats[pi].name:P.name;
  const en=P.energy.map(e=>`<span class="pip ${e.tapped?'off':''} ${e.agua?'agua':''}" title="${esc(e.name)}${e.gen>1?' (gera '+e.gen+')':''}">${e.gen}</span>`).join('')||'<span class="muted">sem energia</span>';
  const acts=Array.from({length:5},(_,i)=>`<span class="act ${i<P.actions?'on':''}"></span>`).join('');
- return`<div class="strip ${G.turn===pi&&G.phase==='play'?'turn':''}"><div class="who" style="--nc:${NATCOL[P.nat]}"><span class="nm">${esc(name)}${me?' (você)':''}</span><span class="nat">${esc(P.nat)}${G.turn===pi&&G.phase==='play'?' · <b>na vez</b>':''}</span></div>
+ return`<div class="strip ${G.turn===pi&&G.phase==='play'?'turn':''}"><div class="who" style="--nc:${NATCOL[P.nat]}"><span class="nm">${esc(name)}${me?' (você)':''}</span><span class="nat">${esc(P.nat)}${G.turn===pi&&G.phase==='play'?' · <b>na vez</b>':''}${P.madness?` · <b style="color:#b07ad8">Loucura ${P.madness}</b>`:''}</span></div>
  <button class="life ${h.player&&!me?'hla':''} ${P.leader?'lead':''}" data-player="${pi}" title="${P.leader?'Vida do Líder':'Vida do jogador'}">${lifeOf(pi)}<small>${P.leader?'Líder':'vida'}</small></button>
  <div class="meta"><div><label>Energia</label>${en}${P.pool?` <span class="pool">+${P.pool}</span>`:''} <span class="free">livre: ${energyAvail(pi)}</span>${me&&myTurn()?` <button class="mini" data-act="basic" ${P.energyPlayed||!P.hand.length?'disabled':''} title="Descarte 1 carta da mão para ganhar 1 Recurso Básico (1 jogada de energia por turno)">+ Recurso Básico (descartar 1)</button>`:''}</div><div><label>Ações</label>${acts}</div>
  <div class="muted">Deck ${P.deck.length} · Mão ${P.hand.length} · <a href="#" data-grave="${pi}">Cemitério ${P.grave.length}</a>${P.docs.length?' · Doutrinas: '+P.docs.map(d=>`<span class="docn" data-uid="${d.uid}">${esc(d.name)}</span>`).join(', '):''}</div></div></div>`}
@@ -208,13 +208,15 @@ function render(){if(B.view!=='game')return;const root=$('#bt');hideZoom();
  const base=pi=>{const P=G.p[pi];const can=pi===me&&h.base;return`<div class="brow">${enz(pi)}<div class="bbase ${can?'hlm':''}" data-base="${pi}"><span class="lbl">Base ${pi===me&&!spect?'(sua)':'dele'}</span>${[...P.base,...(G.traps||[]).filter(t=>t.base&&t.owner===pi)].map(u=>cardHTML(u,h)).join('')||'<span class="muted">vazia</span>'}</div></div>`};
  root.innerHTML=`<div class="bwrap"><div class="bmain">${banner()}${stripHTML(op,h)}${base(op)}${boardOpen(op,me)}${b}</div>${base(me)}<div class="bdock">${!spect&&myTurn()?`<div class="endbar"><button class="pri end" data-act="end" title="Encerrar o turno">Encerrar turno · ${G.p[me].actions} ${G.p[me].actions===1?'ação':'ações'}</button></div>`:''}${stripHTML(me,h)}
  <div class="bhand">${spect?'<span class="muted">Espectador: as mãos ficam escondidas.</span>':G.p[me].hand.map(u=>cardHTML(u,h,{hand:true})).join('')||'<span class="muted">mão vazia</span>'}</div></div>
- <div class="muted small">Mão do adversário: ${G.p[op].hand.length} cartas${!spect&&leaderOf(me)&&leaderOf(me).name==="Nyx'theral, Voz da Octarquia"?' (revelada por Nyx\'theral): '+G.p[op].hand.map(x=>esc(x.name)).join(', '):''} · Partida ${esc(B.code)}</div></div>
+ <div class="muted small">Mão do adversário: ${G.p[op].hand.length} cartas · Partida ${esc(B.code)}</div></div>
  <aside class="bside"><div class="pane" id="bAct">${actionsHTML()}</div><div class="pane" id="bDet">${detailHTML(findU(B.sel&&B.sel.uid)||findU(B.hover))}</div>
  <div class="pane"><label class="chk small"><input type="checkbox" id="apChk" ${B.autoPass?'checked':''}> Passar automaticamente nas janelas de resposta</label><label class="chk small"><input type="checkbox" id="zoomChk" ${B.zoomOn?'checked':''}> Ampliar carta ao passar o mouse (no celular: segure o dedo)</label><label class="chk small"><input type="checkbox" id="artChk" ${B.artOn?'checked':''}> Mostrar as artes (cartas e campo de batalha)</label><label class="small fdk">Escurecer o campo de batalha <input type="range" id="fieldDk" min="0" max="90" step="5" value="${B.fieldDk}"> <span id="fieldDkV">${B.fieldDk}%</span></label></div><div class="pane"><h3>Histórico</h3><ul class="blog">${G.log.slice(-80).reverse().map(l=>`<li class="${/^—/.test(l)?'tn':''}">${esc(l)}</li>`).join('')}</ul><button data-act="copylog">Copiar histórico</button></div></aside></div>`;
  maybeModal()}
 function banner(){if(G.over){const w=G.over.winner;return`<div class="ban ${w===ME()?'win':''}">${w===ME()?'Vitória!':ME()<0?esc(G.p[w].name)+' venceu.':'Derrota.'}</div>`}
  if(G.phase==='mull')return`<div class="ban">Troca de cartas inicial (mulligan)…</div>`;
  if(G.trapAsk)return`<div class="ban">${G.trapAsk.owner===ME()?'Sua armadilha pode disparar: decida na janela.':'O adversário está decidindo se dispara uma armadilha…'}</div>`;
+ if(G.madAsk)return`<div class="ban">${G.madAsk.p===ME()?'Loucura: resolva os marcadores.':'O adversário está resolvendo a Loucura…'}</div>`;
+ if(G.whQ&&G.whQ.length)return`<div class="ban">${G.whQ[0].by===ME()?'Sussurro: escolha o alvo.':'Um Sussurro está sendo resolvido…'}</div>`;
  if(G.sabAsk)return`<div class="ban">${G.sabAsk.by===ME()?'Escolha a construção para sabotar.':'O adversário está escolhendo o que sabotar…'}</div>`;
  if(G.regenAsk){const u=findU(G.regenAsk[0]);return`<div class="ban">${u&&u.owner===ME()?'Decida se paga Regenerar.':'O adversário decide se paga Regenerar…'}</div>`}
  if(G.resp){const A=G.resp;return`<div class="ban">${A.by===ME()?'Janela de resposta: decida antes que a jogada resolva.':'Aguardando a resposta do adversário…'}</div>`}
@@ -361,6 +363,13 @@ async function maybeModal(){if(modalKey==='choose')return;const me=ME();if(me<0|
   const pick=await chooseCards(`Mulligan: escolha as cartas que quer trocar (${G.first===me?'você começa':'o adversário começa'})`,G.p[me].hand,G.p[me].hand.length,{min:0,ok:'Trocar e continuar',cancel:false});
   mulligan(me,pick.map(u=>u.uid));G.mull[me]=true;if(G.mull[0]&&G.mull[1]){G.phase='play';startTurn(G.first)}commit();return}
  if(modalKey==='wait'&&!(G.phase==='mull'))closeModal();
+ if(G.madAsk&&G.madAsk.p===me&&!modalKey&&!G.regenAsk){const P=G.p[me];let n=P.madness||0;G.madAsk=null;P.madness=0;let disc=0,dmg=0;
+  for(let i=0;i<n;i++){if(!P.hand.length){dmg++;continue}const ch=await new Promise(res=>{const m=modal(`<h3>Loucura (${i+1} de ${n})</h3><p>Para cada marcador de Loucura: descarte 1 carta ou sofra 1 de dano.</p><div class="row"><button class="pri" data-md>Descartar 1 carta</button><button data-mg>Sofrer 1 de dano</button></div>`,'choose');m.onclick=e=>{if(e.target.closest('[data-md]')){closeModal();res('d')}if(e.target.closest('[data-mg]')){closeModal();res('g')}}});
+   if(ch==='d'){const d=await chooseCards('Loucura: descarte 1 carta',P.hand,1,{cancel:false});discardCards(me,d);disc++}else dmg++}
+  if(dmg)hurtPlayer(me,dmg,null);log(`Loucura: ${P.name} descarta ${disc} e sofre ${dmg} de dano.`);commit();return}
+ if(G.whQ&&G.whQ.length&&G.whQ[0].by===me&&!modalKey&&!G.regenAsk&&!G.madAsk){const q=G.whQ.shift();const u=findU(q.uid);if(!u||!alive(u)||(u.whisper||0)<3){commit();return}
+  const ts=whisperTargets(u);const cards=ts.filter(x=>x.player===undefined);const t=await pickTarget(`Sussurro: ${u.name} ataca qual carta do próprio dono?`,cards,ts.some(x=>x.player!==undefined));
+  if(t==='player')doWhisper(u,{player:u.owner});else if(t)doWhisper(u,t);else{u.whisper=0;log(`${u.name}: o Sussurro se dissipa.`)}commit();return}
  if(G.regenAsk&&G.regenAsk.length){const u=findU(G.regenAsk[0]);if(!u||!alive(u)){G.regenAsk=G.regenAsk.slice(1);if(!G.regenAsk.length)G.regenAsk=null;commit();return}
   if(u.owner===me){if(modalKey==='regen')return;const m=modal(`<h3>Regenerar</h3><div class="pick">${cardHTML(u,null)}</div><p><b>${esc(u.name)}</b> seria destruída. Pagar ${u.kw.regen}R para ela ficar com 1 de Defesa? (você tem ${energyAvail(me)} de energia)</p><div class="row"><button class="pri" data-ry>Pagar ${u.kw.regen}R e regenerar</button><button data-rn>Deixar ser destruída</button></div>`,'regen');
    m.onclick=e=>{if(e.target.closest('[data-ry]')){closeModal();doRegen(u,true);commit()}if(e.target.closest('[data-rn]')){closeModal();doRegen(u,false);commit()}}}return}
