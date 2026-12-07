@@ -42,7 +42,9 @@ function kwsIn(D,text){const s=new Set(); for(const m of String(text).matchAll(D
 function migrate(D,deck){ // nomes antigos -> novos (revisão de texto)
  let ch=false; const out={};
  for(const [k,v] of Object.entries(deck.cards)){const n=D.byName[k]?k:(D.renames[k]||D.renames[k.trim()]||k); if(n!==k) ch=true; out[n]=(out[n]||0)+v;}
- if(ch) deck.cards=out; return ch;
+ if(ch) deck.cards=out;
+ if(deck.leader&&D.renames[deck.leader]){deck.leader=D.renames[deck.leader];ch=true}
+ return ch;
 }
 function newDeck(nat){return {name:'Deck de '+nat,nat,leader:'',terr:'',basic:RULES.basicDefault,cards:{},updated:Date.now()};}
 function total(deck){let n=0; for(const v of Object.values(deck.cards)) n+=v; return n;}

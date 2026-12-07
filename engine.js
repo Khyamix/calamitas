@@ -54,6 +54,7 @@ function leaderKw(u,k){if(!u||!u.c||u.isLeader)return false;const L=leaderOf(u.o
  if(L.name==='Karkharos, o Rei-Tubarão'&&k==='sangue'&&isUnit(u)&&u.c.nat==='Peixes')return true;return false}
 function leaderStat(u,k){if(!u||!u.c||u.isLeader)return 0;const L=leaderOf(u.owner);if(!L)return 0;
  if(k==='a'&&L.name==='Rainha Mãe'&&isUnit(u)&&u.c.nat==='Insetos')return 1;
+ if(k==='a'&&L.name==='Oduru, o Mandril Rubro'&&isUnit(u)&&u.c.nat==='Mamíferos'&&u.loc==='board'&&L.loc==='board'&&Math.abs(u.r-L.r)+Math.abs(u.col-L.col)===1)return 1;
  if(k==='d'&&L.name==='Brakkar, Rei-Pinça de Tongata'&&u.c.t==='Construção')return 2;return 0}
 const alive=u=>u&&(u.loc==='board'||u.loc==='base');
 const hasDoc=(p,n)=>G.p[p].docs.some(d=>d.name===n);
@@ -184,14 +185,14 @@ function rawCanAttack(a,t){if(G.over||G.turn!==a.owner)return false;if(t&&t.trap
  if(a.c.t==='Construção'&&a.loc!=='board')return false;
  const opp=1-a.owner;
  if(t.player!==undefined)return t.player===opp&&!G.p[opp].leader&&((a.loc==='board'&&a.r===rearRow(opp))||(hasK(a,'sniper')&&a.loc==='board'));
- if(a.name==='Exelentus'&&!t.isLeader)return false;
  if(!alive(t)||t.owner!==opp)return false;
  if(!(OPT.baseVoar&&a.loc==='base')&&!voarOk(a,t))return false;
  return reachOk(a,t)}
 // Ataque à base: primeiro as Barreiras da base (muralha), depois quem tem Provocar; sem nenhuma das duas, o atacante escolhe
 const isWallT=t=>t&&t.loc==='base'&&t.kw&&t.kw.barreira;
 function baseWallBlocks(a,t){const o=1-a.owner;if(!(t.player!==undefined||t.loc==='base'))return false;if(isWallT(t))return false;return G.p[o].base.some(x=>x!==t&&isWallT(x)&&alive(x)&&rawCanAttack(a,x))}
-function canAttack(a,t){if(!rawCanAttack(a,t))return false;const o=1-a.owner;
+function challenger(a){if(!a.chal||a.chal.t<G.turnNo)return null;const L=uidFind(a.chal.by);return L&&alive(L)?L:null}
+function canAttack(a,t){if(!rawCanAttack(a,t))return false;const o=1-a.owner;{const L=challenger(a);if(L&&rawCanAttack(a,L))return t===L}
  const prov=inPlay(o).filter(x=>hasK(x,'provocar')&&rawCanAttack(a,x)),walls=hasK(a,'infiltrador')?[]:G.p[o].base.filter(x=>isWallT(x)&&rawCanAttack(a,x));
  if(t.player!==undefined)return!prov.length&&!walls.length;
  if(prov.includes(t)||walls.includes(t))return true;
@@ -226,7 +227,7 @@ function combat(a,t,opts={}){reveal(a);
  log(`${a.name} ataca ${t.name}.`);
  const ia=inimBonus(a,t),it=inimBonus(t,a);if(ia){a.tA+=ia;a.tD+=ia}if(it){t.tA+=it;t.tD+=it}
  if(t.kw.furia&&isUnit(t)){t.tA+=t.kw.furia;t.tD+=t.kw.furia}
- const exl=(t.name==='Exelentus'&&!a.isLeader)?3:0;if(exl)t.tD+=exl;
+ const exl=(t.name==='Oduru, o Mandril Rubro'&&!a.isLeader)?3:0;if(exl)t.tD+=exl;
  const va=kwN(a,'veneno'),vt=kwN(t,'veneno');
  let defX=0;if(t.kw.defensor){defX=atk(t);t.tA-=defX;t.tD+=defX}
  let A=atk(a)+(hasSangue(a)&&t.dmg>0&&isUnit(t)?2:0);if(a.moved&&kwN(a,'mergulho')&&!opts.noDive){A+=kwN(a,'mergulho');log(`Mergulho: ${a.name} ganha +${kwN(a,'mergulho')} de Ataque.`)}
@@ -461,6 +462,7 @@ Object.assign(AB,{
  'Caranguejo Pedreiro':{label:'Ativar: próxima construção custa 1D a menos',tap:1,use:u=>applyConsDisc(u.owner)},
  'Jabuti Ancião':{label:'Ativar: compre 1 carta',tap:1,use:u=>draw(G.p[u.owner])},
  'Marih Thakas':{label:'Ativar: Trégua numa unidade alvo (Reação)',tap:1,react:1,t:'anyUnit',use:(u,t)=>{t.truceT=G.turnNo;log(`Marih Thakas media uma trégua: ${t.name} não ataca nem pode ser atacada até o fim do turno.`)}},
+ 'Oduru, o Mandril Rubro':{label:'Ativar, Desafio: uma unidade inimiga só pode atacar este Líder até o fim da rodada (Reação)',tap:1,react:1,t:'enemyUnit',f:(u,x)=>x.loc==='board',use:(u,t)=>{t.chal={by:u.uid,t:G.turn===t.owner?G.turnNo:G.turnNo+1};log(`${u.name} desafia ${t.name}: até o fim da rodada, ela só pode atacá-lo.`)}},
  'Tecelã de Teias':{label:'Ativar: unidade inimiga a até 2 casas não se move até o fim da rodada',tap:1,t:'enemyUnit',f:(u,x)=>u.loc==='board'&&x.loc==='board'&&Math.abs(u.r-x.r)+Math.abs(u.col-x.col)<=2,use:(u,t)=>{t.noMoveUntil=Math.max(t.noMoveUntil||0,G.turnNo+1);log(`${u.name} prende ${t.name} na teia: não se move até o fim da rodada.`)}},
  'Ostra Perlífera':{label:'Ativar: gere 1 energia',tap:1,use:u=>{G.p[u.owner].pool++}},
  'Criadouro':{label:'Ativar: crie 1 Alevino 1/1 na base',tap:1,use:u=>{const x=token('Alevino (ficha)',u.owner,1,1,{nat:'Peixes',cl:'',cat:'Ficha'});x.fresh=true;x.inT=G.turnNo;toBase(u.owner,x)}},
