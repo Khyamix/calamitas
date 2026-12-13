@@ -107,27 +107,14 @@ const artSlug=n=>String(n).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLow
 let ART=new Set();
 fetch('art/index.json',{cache:'no-cache'}).then(r=>r.ok?r.json():[]).then(a=>{ART=new Set(a||[]);if(ART.size){try{renderList()}catch(e){}dispatchEvent(new Event('calamitas-art'))}}).catch(()=>{});
 function artHTML(n,cls){const s=artSlug(n);return ART.has(s)?`<img class="art ${cls||''}" src="art/${s}.jpg" alt="" loading="lazy" onerror="this.remove()">`:''}
-/* carta no montador: a mesma moldura do jogo (gemas de custo, faixa lateral, arte, tipo e texto) */
-const KWI=[['Voar','🪶'],['Alcance','🏹'],['Longo Alcance','🎯'],['Sniper','🔭'],['Provocar','📣'],['Barreira','🧱'],['Veneno','☠️'],['Iniciativa','⏩'],['Atropelar','💥'],['Camuflagem','🍃'],['Tocaia','👁️'],['Interceptar','✋'],['Regenerar','♻️']];
-const clanMono=cl=>{if(!cl)return'';const w=cl.trim().split(/\s+/);return w.length>1?(w[0][0]+w[1][0]).toUpperCase():cl.slice(0,2)};
-function frameDeck(c){
- const I=window.CalIcons, k=c.cost, isU=c.t==='Unidade'||c.t==='Construção', s=artSlug(c.n), wa=ART.has(s);
- let gems=''; if(k.d) gems+=`<i class="g gx gdc" title="${k.d} de descarte">${k.d}${I.discard()}</i>`;
- if(k.r||!k.d) gems+=`<i class="g gx gr" title="${k.r||0} de energia (${esc(c.nat)})">${k.r||0}${I.energy(c.nat)}</i>`;
- const st=isU&&(c.a!=null||c.d!=null)?`<i class="g ga" title="Ataque">${c.a??0}</i><i class="g gd" title="Defesa">${c.d??0}</i>`:'';
- const kn=new Set((c.kws||[]).map(x=>String(x.k).toLowerCase()));
- const kwi=isU?KWI.filter(([l])=>kn.has(l.toLowerCase())).map(([l,i])=>`<i title="${l}">${i}</i>`).join(''):'';
- const art=wa?`<img class="fai" src="art/${s}.jpg" alt="" loading="lazy" onerror="this.closest('.fr').classList.add('noart');this.remove()">`:`<div class="fph">${I.emblem(c.nat)}</div>`;
- return `<div class="bc fr fz fdk t-${c.t.replace(/\s/g,'')}${wa?'':' noart'}" style="--nc:${R.NATCOL[c.nat]||'#999'};--ec:${(R.ENCOL||{})[c.nat]||R.NATCOL[c.nat]||'#999'};--tc:${R.TYPECOL[c.t]||'#777'}">
- <div class="fs">${gems}${c.cl?`<i class="fcl" title="Clã ${esc(c.cl)}">${esc(clanMono(c.cl))}</i>`:''}<span class="fsp"></span>${st}</div>
- <div class="fm"><div class="fn"><span class="fnn">${esc(c.n)}</span>${I.emblem(c.nat)}</div><div class="fa">${art}${kwi?`<span class="kwi">${kwi}</span>`:''}</div>
- <div class="fty">${esc(c.t)}${c.cl?' · '+esc(c.cl):''}${c.cat?' · '+esc(c.cat):''}</div>
- <div class="ftx">${c.h?kwHtml(c.h):'<span class="muted">Sem texto.</span>'}</div></div></div>`;
-}
 function cardHtml(c){
  const q=S.cur?(S.cur.cards[c.n]||0):0, mx=R.maxCopies(c);
- return `<div class="card cf ${q?'in':''}" style="${nc(c.nat)}" data-card="${esc(c.n)}" tabindex="0">${frameDeck(c)}
- ${S.cur?`<div class="cq"><span class="qty"><button data-q="-1" aria-label="Tirar uma" ${q?'':'disabled'}>−</button><b>${q}</b><button data-q="1" aria-label="Pôr uma" ${q>=mx?'disabled':''}>+</button></span>${q?`<span class="qin">no deck</span>`:''}</div>`:''}</div>`;
+ const stat=(c.a!=null||c.d!=null)?`<span class="st"><span class="a" title="Ataque">⚔ ${c.a??0}</span><span class="df" title="Defesa">⛨ ${c.d??0}</span></span>`:'<span></span>';
+ return `<div class="card ${q?'in':''}" style="${nc(c.nat)}" data-card="${esc(c.n)}" tabindex="0">
+ <div class="hd"><span class="nm">${esc(c.n)}</span><span class="cost">${costHtml(c)}</span></div>
+ <div class="meta"><span class="tbadge" style="--tc:${R.TYPECOL[c.t]||'#666'}">${esc(c.t)}</span> ${c.cl?'<b>'+esc(c.cl)+'</b>':''}${c.cat?' · '+esc(c.cat):''}</div>
+ ${artHTML(c.n,'g')||(window.CalIcons?`<div class="artph g" style="--nc:${R.NATCOL[c.nat]||'#999'}">${CalIcons.emblem(c.nat)}<small>arte em breve</small></div>`:'')}${c.h?`<div class="tx">${kwHtml(c.h)}</div>`:''}
+ <div class="ft">${stat}${S.cur?`<span class="qty"><button data-q="-1" aria-label="Tirar uma">−</button><b>${q}</b><button data-q="1" aria-label="Pôr uma" ${q>=mx?'disabled':''}>+</button></span>`:''}</div></div>`;
 }
 function renderList(){
  if(!S.cur){$('#list').innerHTML='<div class="empty">Abra ou crie um deck em “Meus decks” para montar.</div>';$('#count').textContent='';return;}
