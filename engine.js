@@ -15,7 +15,7 @@ function kwOf(c){const t=(c.h||'').toLowerCase();const num=re=>{const m=t.match(
  veneno:num(/veneno (\d)/),atropelar:/^atropelar|; ?atropelar/.test(t),sangue:/sangue na [áa]gua/.test(t),aquatico:/aqu[áa]tico/.test(t),rasante:/rasante|mobilidade/.test(t),
  tocaia:/tocaia/.test(t),segundo:/segundo f[ôo]lego/.test(t),contra:/contra[- ]ataque/.test(t)?(num(/contra[- ]ataque (\d)/)||2):0,defensor:/defensor/.test(t)&&c.t==='Unidade',cerco:/cerco/.test(t)&&c.t!=='Tática'?(num(/cerco (\d)/)||1):0,
  ecdise:/ecdise/.test(t),barreira:/barreira/.test(t)&&c.t==='Construção',onboard:/pode ser colocada no (tabuleiro|campo de batalha)/.test(t),rebanho:/(^|[.;]\s*)rebanho\b/.test(t)&&c.t==='Unidade',escapista:(t.match(/escapista (\d*[rd])/)||[])[1]||'',antiaereo:/anti-?a[ée]reo/.test(t),
- agua:c.cat==='Água'||/conta como uma carta [áa]gua/.test(t),unico:/^único/.test(t)||/herói/i.test(c.cat||''),
+ agua:/(^|,\s*)Água\b/.test(c.cat||'')||/conta como uma carta [áa]gua/.test(t),unico:/^único/.test(t)||/herói/i.test(c.cat||''),
  provocar:/provocar/.test(t),camuflagem:/camuflagem/.test(t)&&c.t==='Unidade',multi:/multi-?ataque/.test(t)&&c.t==='Unidade',critico:/golpe cr[íi]tico/.test(t)?(num(/golpe cr[íi]tico (\d)/)||2):0,
  frenetico:/fren[ée]tico/.test(t),furia:num(/f[úu]ria (\d)/),inimigo:inim?{k:inim[1].replace(/[;.,]/g,''),n:+inim[2]}:null,sabotador:/sabotador/.test(t),necro:/necr[óo]fago/.test(t),mergulho:num(/mergulho (\d)/),infiltrador:/infiltrador/.test(t)&&c.t==='Unidade',sniper:/^sniper|; ?sniper/.test(t)&&c.t==='Unidade',
  regen:num(/regenerar (\d)/),sessil:/s[ée]ssil/.test(t),eclosao:num(/eclos[ãa]o (\d)/),tinta:/\btinta\b/.test(t)&&c.t==='Unidade',guarda:num(/guarda (\d)/),move2:/pode se mover at[ée] 2 casas/.test(t),
@@ -75,7 +75,7 @@ function atk(u){let a=(u.c.a||0)+u.cnt+(u.pA||0)+u.tA+buffSum(u,'a')+leaderStat(
   if(hasDoc(p,'Frenesi Alimentar')&&hasSangue(u))a+=1;
   if(nat==='Peixes'&&hasDoc(p,'Lei do Cardume')&&totalCost(u.c)===0)a+=1;
   if(nat==='Mamíferos'&&hasCons(p,'Totem Força'))a+=1;
-  if(nat==='Mamíferos'&&orthAdjUnits(u,p).some(x=>x.name==='Coração de Leão'))a+=1;
+  if(nat==='Mamíferos'&&orthAdjUnits(u,p).some(x=>x.name==='Kaelo, o Coração de Leão'))a+=1;
   if(u.name==='Faminto do Abismo')a+=Math.max(0,4-G.p[1-p].hand.length);
   if(u.kw.rebanho)a+=units(p).filter(x=>x.name===u.name&&x!==u&&x.loc==='board').length;
   if(u.name==='Formiga Soldado')a+=units(p).filter(x=>x.c.cl==='Formicus'&&x!==u&&x.loc==='board').length;
@@ -93,14 +93,14 @@ function dfn(u){let d=(u.c.d||0)+u.cnt+(u.pD||0)+u.tD+buffSum(u,'d')+leaderStat(
  if(isUnit(u)){const p=u.owner,nat=u.c.nat;
   if(u.kw.aquatico&&hasAgua(p))d+=1;
   if(nat==='Mamíferos'&&hasCons(p,'Totem Proteção'))d+=1;
-  if(nat==='Mamíferos'&&orthAdjUnits(u,p).some(x=>x.name==='Coração de Leão'))d+=1;
+  if(nat==='Mamíferos'&&orthAdjUnits(u,p).some(x=>x.name==='Kaelo, o Coração de Leão'))d+=1;
   if(u.name==='Faminto do Abismo')d+=Math.max(0,4-G.p[1-p].hand.length);
   if(u.kw.rebanho)d+=units(p).filter(x=>x.name===u.name&&x!==u&&x.loc==='board').length;
   if(nat==='Répteis'&&hasDoc(p,'Bênção dos Tartus'))d+=1;
   if(/soldado/i.test(u.c.cat||'')&&hasDoc(p,'Lei Marcial'))d+=1;
   if(nat==='Mutantes'&&u.mods.length&&hasDoc(p,'Evolução Forçada'))d+=1;
-  if(nat==='Mamíferos'&&orthAdjUnits(u,p).some(x=>x.name==='Elefante Matriarca'))d+=2;
-  if(nat==='Peixes'&&inPlay(p).some(x=>x.name==='Guardião de Atlântida'&&x!==u))d+=1;
+  if(nat==='Mamíferos'&&orthAdjUnits(u,p).some(x=>x.name==='Nandi, a Elefante Matriarca'))d+=2;
+  if(nat==='Peixes'&&inPlay(p).some(x=>x.name==='Thalassor, o Guardião de Atlântida'&&x!==u))d+=1;
   if(u.name==='Ermitão Fortaleza')d+=inPlay(p).filter(x=>x.c.t==='Construção').length;
   if(u.loc==='board')for(const[dr,dc]of ORTH){const x=cell(u.r+dr,u.col+dc);if(x&&x.owner===p&&x.name==='Bastião de Cracas')d+=1}
   if((u.c.cl==='Gastrus'||u.c.cl==='Bivalvus')&&hasDoc(p,'Hierarquia dos Oito')&&units(p).some(x=>x.c.cl==='Cefalus'))d+=2;
@@ -130,7 +130,13 @@ function addMadness(p,n){if(n<=0)return;G.p[p].madness=(G.p[p].madness||0)+n;log
 function canWhisper(t){return isUnit(t)&&alive(t)&&!t.isLeader&&!/her[óo]i/i.test(t.c.cat||'')}
 function addWhisper(t,n,by){if(!canWhisper(t)||n<=0)return;t.whisper=(t.whisper||0)+n;log(`${t.name} recebe Sussurro ${n} (${t.whisper}).`);if(t.whisper>=3&&G.turn===by)queueWhisper(t,by)}
 function queueWhisper(t,by){G.whQ=G.whQ||[];if(!G.whQ.some(q=>q.uid===t.uid))G.whQ.push({uid:t.uid,by})}
-function whisperTargets(u){const o=u.owner;const L=leaderOf(o);const xs=inPlay(o).filter(x=>x!==u&&alive(x)&&!x.trap);return L?xs:[...xs,{player:o}]}
+function whisperReach(u,t){if(t.player!==undefined||t.loc==='base')return u.loc==='base'||(u.loc==='board'&&u.r===rearRow(u.owner));
+ if(t.loc!=='board')return false;if(u.loc==='base')return t.r===rearRow(u.owner);if(!voarOk(u,t))return false;
+ if(hasK(u,'sniper')||u.kw.longo||hasK(u,'longo'))return true;const dr=Math.abs(u.r-t.r),dc=Math.abs(u.col-t.col);const al=Math.max(u.kw.alcance,kwN(u,'alcance'));return al?alcReach(dr,dc):meleeReach(dr,dc)}
+function whisperTargets(u){const o=u.owner;const L=leaderOf(o);const xs=inPlay(o).filter(x=>x!==u&&alive(x)&&!x.trap&&!x.hidden&&whisperReach(u,x));return(!L&&whisperReach(u,{player:o}))?[...xs,{player:o}]:xs}
+function whisperMoveCells(u){if(heldByHoppu(u)||u.kw.pinned||u.noMoveUntil>=G.turnNo||(isSessil(u)&&u.loc==='board'))return[];if(u.loc==='base'){const r=rearRow(u.owner),o=[];for(let c=0;c<COLS;c++)if(!G.board[r][c])o.push({r,c});return o}
+ if(u.loc!=='board')return[];return ORTH.map(([dr,dc])=>({r:u.r+dr,c:u.col+dc})).filter(m=>cell(m.r,m.c)===null)}
+function whisperMove(u,m){removeFrom(u);placeOnBoard(u,m.r,m.c);log(`Sussurro: ${u.name} é levada para outra casa.`)}
 function doWhisper(u,t){u.whisper=0;if(!alive(u))return;log(`Sussurro: ${u.name} se volta contra o próprio dono!`);if(t.player!==undefined){hurtPlayer(t.player,atk(u),u)}else if(alive(t))combat(u,t);checkDeaths();checkWin()}
 function markCost(p,u){const P=G.p[p];const tx=taxR(p,u);if(tx){P.taxT=G.turnNo;log(`Peso do Abismo: ${u.name} custa 1R a mais.`)}const L=leaderOf(p);if(!L)return;const k0=u.cost,k1=effCost(p,u);if(k0.R===k1.R-tx&&k0.D===k1.D)return;
  if(L.name==='Almirante Helena Kasai, de Terra Nova')P.kasaiT=G.turnNo;if(L.name==='Doutora Vexa, a Matriz')P.vexaT=G.turnNo;if(L.name==='Ixaru, Xamã das Nove Vilas')P.ixaruR=roundNo();log(`${L.name}: ${u.name} sai mais barata.`)}
@@ -229,6 +235,7 @@ function combat(a,t,opts={}){reveal(a);
  if(t.tinta||(hasK(t,'tinta')&&!t.tintaUsed&&t.loc==='board')){const cells=ORTH.map(([dr,dc])=>[t.r+dr,t.col+dc]).filter(([r,c])=>cell(r,c)===null&&ownRows(t.owner).includes(r));
   if(cells.length){t.tintaUsed=true;const[r,c]=cells[0];G.board[t.r][t.col]=null;placeOnBoard(t,r,c);log(`${t.name} solta Tinta e escapa! O ataque é cancelado.`);return}}
  log(`${a.name} ataca ${t.name}.`);
+ if(t.name==='Raia-Elétrica'&&alive(t)&&canStrikeBack(t,a)){const d=dealDamage(null,a,2);log(`Raia-Elétrica dá um choque de ${d} em ${a.name} antes do combate.`);if(a.dmg>=dfn(a)){checkDeaths();return}}
  const ia=inimBonus(a,t),it=inimBonus(t,a);if(ia){a.tA+=ia;a.tD+=ia}if(it){t.tA+=it;t.tD+=it}
  if(t.kw.furia&&isUnit(t)){t.tA+=t.kw.furia;t.tD+=t.kw.furia}
  const exl=(t.name==='Oduru, o Mandril Rubro'&&!a.isLeader)?3:0;if(exl)t.tD+=exl;
@@ -280,8 +287,10 @@ function moveTargets(u){if(G.over||G.turn!==u.owner||!isUnit(u)||heldByHoppu(u)|
  if(u.loc==='base'){if(G.p[u.owner].actions<1)return[];const r=rearRow(u.owner),o=[];for(let c=0;c<COLS;c++)if(!G.board[r][c])o.push({r,c,fromBase:true});return o}
  if(pinnedBy(u))return[];
  const o=[];const seen=new Set();const add=m=>{const k=m.r+','+m.c;if(!seen.has(k)){seen.add(k);o.push(m)}};
- for(const[dr,dc]of ORTH){const r=u.r+dr,c=u.col+dc;if(cell(r,c)===null){add({r,c});if(u.kw.move2||(hasK(u,'voar')&&leaderOf(u.owner)&&leaderOf(u.owner).name==='Aquilon, Decano do Conselho'&&!u.isLeader)||(u.isLeader&&u.name==='Aquilon, Decano do Conselho'))for(const[d2r,d2c]of ORTH){const r2=r+d2r,c2=c+d2c;if(cell(r2,c2)===null&&!(r2===u.r&&c2===u.col))add({r:r2,c:c2})}}
-  else if((u.kw.rasante||(OPT.voar==='mob2'&&hasK(u,'voar')))&&cell(r,c)&&cell(r+dr,c+dc)===null)add({r:r+dr,c:c+dc,jump:true})}
+ {const aq=hasK(u,'voar')&&leaderOf(u.owner)&&leaderOf(u.owner).name==='Aquilon, Decano do Conselho';const steps=1+((u.kw.move2||aq||(u.isLeader&&u.name==='Aquilon, Decano do Conselho'))?1:0)+(hasK(u,'move1')?1:0);
+  let fr=[{r:u.r,c:u.col}];const vis=new Set([u.r+','+u.col]);for(let s=0;s<steps;s++){const nx=[];for(const p of fr)for(const[dr,dc]of ORTH){const r=p.r+dr,c=p.c+dc,k=r+','+c;if(vis.has(k))continue;vis.add(k);if(cell(r,c)===null){add({r,c});nx.push({r,c})}}fr=nx}}
+ for(const[dr,dc]of ORTH){const r=u.r+dr,c=u.col+dc;if(cell(r,c)!==null&&cell(r,c)!==undefined)
+  {if((u.kw.rasante||(OPT.voar==='mob2'&&hasK(u,'voar')))&&cell(r+dr,c+dc)===null)add({r:r+dr,c:c+dc,jump:true})}}
  if((OPT.voar==='mob'||OPT.voar==='mob2'||OPT.voar==='revd')&&hasK(u,'voar'))for(const[dr,dc]of[[1,1],[1,-1],[-1,1],[-1,-1]]){const r=u.r+dr,c=u.col+dc;if(cell(r,c)===null)add({r,c})}
  if(u.r===rearRow(u.owner)&&canBaseTake(u.owner,u))o.push({base:true});return o}
 function placeOnBoard(u,r,c){u.loc='board';u.r=r;u.col=c;G.board[r][c]=u}
@@ -296,10 +305,11 @@ function doMove(u,m){const r0=u.loc==='board'?u.r:-1;if(m.fromBase){G.p[u.owner]
 function payR(p,n){const P=G.p[p];const take=Math.min(P.pool,n);P.pool-=take;n-=take;
  const src=P.energy.filter(e=>!e.tapped).sort((a,b)=>a.gen-b.gen);
  while(n>0){let e=src.find(x=>x.gen<=n)||src[src.length-1];if(!e)break;src.splice(src.indexOf(e),1);e.tapped=true;n-=e.gen;if(n<0){P.pool+=-n;n=0}}}
-function discardCards(p,list){const P=G.p[p];for(const u of list){const i=P.hand.indexOf(u);if(i<0)continue;P.hand.splice(i,1);P.grave.push(u.name);u.loc='grave'}}
-function energyBasic(p,disc){const P=G.p[p];if(P.energyPlayed||G.turn!==p)return false;discardCards(p,[disc]);P.energy.push({name:'Recurso Básico',gen:1,tapped:false,agua:false});P.energyPlayed=true;log(`${P.name} descarta ${disc.name} e ganha 1 Recurso Básico.`);return true}
+function oriusOf(p){return inPlay(p).find(x=>x.name==='Orius, a Fortaleza nas Nuvens'&&!x.trap)}
+function discardCards(p,list,asCost){const P=G.p[p];const O=asCost?oriusOf(p):null;for(const u of list){const i=P.hand.indexOf(u);if(i<0)continue;P.hand.splice(i,1);if(O){O.under=(O.under||[]).concat([u.name]);u.loc='under';log(`Orius: ${u.name} fica sob a fortaleza.`)}else{P.grave.push(u.name);u.loc='grave'}}}
+function energyBasic(p,disc){const P=G.p[p];if(P.energyPlayed||G.turn!==p)return false;{const i=P.hand.indexOf(disc);if(i<0)return false;P.hand.splice(i,1);disc.loc='exiled';P.exiled=(P.exiled||[]).concat([disc.name])}P.energy.push({name:'Recurso Básico',gen:1,tapped:false,agua:false});P.energyPlayed=true;log(`${P.name} remove ${disc.name} do jogo e ganha 1 Recurso Básico.`);return true}
 function energyCard(p,u,disc){const P=G.p[p];if(P.energyPlayed||G.turn!==p||u.c.t!=='Recurso')return false;if(u.cost.D>(disc||[]).length)return false;
- discardCards(p,disc||[]);P.hand.splice(P.hand.indexOf(u),1);const m=(u.c.h||'').match(/gera (\d)/i);const gen=m?+m[1]:1;
+ discardCards(p,disc||[],true);P.hand.splice(P.hand.indexOf(u),1);const m=(u.c.h||'').match(/gera (\d)/i);const gen=m?+m[1]:1;
  P.energy.push({name:u.name,gen,tapped:gen>=2,agua:u.kw.agua});P.energyPlayed=true;log(`${P.name} joga o Recurso ${u.name}.`);
  if(anyDoc('Parasitas Escondidos')&&hasDoc(1-p,'Parasitas Escondidos'))healPlayer(1-p,1);
  if(u.name==='Pedreira de Coral')tutor(p,c=>c.t==='Construção','uma construção');
@@ -373,7 +383,8 @@ const FX={
  'Inundação Prolongada':{play:p=>{const P=G.p[1-p];for(let i=0;i<5&&P.deck.length;i++)P.grave.push(P.deck.pop());log(`${P.name} descarta 5 cartas do topo do deck.`)}},
  'Sussurro na Mente':{t:'enemyUnit',f:(x)=>canWhisper(x),play:(p,u,t)=>addWhisper(t,2,p)},
 
- 'Tempestade Psíquica':{play:p=>{addMadness(1-p,2);draw(G.p[p])}},
+ 'Tempestade Psíquica':{play:p=>{queueDiscard(1-p,1,'Tempestade Psíquica');addMadness(1-p,1);draw(G.p[p])}},
+ 'Rasante em Formação':{play:p=>{const xs=units(p).filter(x=>hasK(x,'voar'));for(const x of xs){x.tA+=1;x.tKw.move1=true}log(`Rasante em Formação: ${xs.length} unidade(s) com Voar ganham +1/+0 e +1 casa de movimento.`)}},
  'Decreto da Octarquia':{play:p=>{const P=G.p[1-p];const cnt={};for(const u of P.hand)cnt[u.c.t]=(cnt[u.c.t]||0)+1;const t=Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0];P.blockType=t?t[0]:'Unidade';P.blockUntil=G.turnNo+2;log(`Decreto: ${P.name} não pode jogar ${P.blockType} até o fim da próxima rodada.`)}},
  'Sabedoria das Profundezas':{play:p=>drawN(p,2)},
  'Afogar Memórias':{t:'enemyUnit',f:x=>totalCost(x.c)<=2,play:(p,u,t)=>{removeFrom(t);t.loc='deck';G.p[t.owner].deck.unshift(t.name);log(`${t.name} vai para o fundo do deck.`)}},
@@ -410,14 +421,15 @@ function spawnTurret(p,near){spawnTokens(p,1,()=>token('Torreta',p,3,4,{nat:'Hum
 // efeitos de texto que criam fichas (Reações, Armadilhas)
 function tokensFromText(p,text,ctx){const low=(text||'').toLowerCase();let m=low.match(/crie (\d+) fichas? larva/);if(m){let n=+m[1];const m3=low.match(/; (\d+) se a unidade tiver custo total (\d+) ou mais/);if(m3&&ctx&&ctx.unit&&totalCost(ctx.unit.c)>=+m3[2])n=+m3[1];spawnLarvae(p,n,ctx&&ctx.cl||'Formicus');return true}
  m=low.match(/crie (\d+) fichas? aranhinha/);if(m){spawnSpiders(p,+m[1]);return true}return false}
-function onEnter(p,u){if(u.name==='Choco Gigante')queueOppPick(p,'Choco Gigante');if(u.name==='Beija-Flor Mensageiro'){draw(G.p[p]);log('Beija-Flor Mensageiro: compra 1 carta.')}
+function onEnter(p,u){if(u.name==='Ninho Avançado'){const P=G.p[p];const av=P.hand.filter(x=>x.c.nat==='Aves'&&x.c.t==='Unidade');const go=x=>{if(!x||!P.hand.includes(x))return;P.hand.splice(P.hand.indexOf(x),1);u.under=[x.name];log(`Ninho Avançado: ${P.name} coloca ${x.name} sob o ninho.`)};if(!av.length)log('Ninho Avançado: nenhuma unidade Aves na mão.');else if(av.length>1&&typeof window!=='undefined'&&window.__calPickName)window.__calPickName(p,'Ninho Avançado: qual unidade Aves fica sob o ninho?',av.map(x=>x.name),n=>go(av.find(x=>x.name===n)));else go(av[0])}
+ if(u.name==='Choco Gigante')queueOppPick(p,'Choco Gigante');if(u.name==='Beija-Flor Mensageiro'){draw(G.p[p]);log('Beija-Flor Mensageiro: compra 1 carta.')}
  if(isUnit(u)&&u.c.nat==='Aves'&&hasDoc(p,'Canto da Revoada')){const P=G.p[p];if(P.avesT!==G.turnNo){P.avesT=G.turnNo;P.avesN=0}P.avesN++;if(P.avesN===2){draw(P);log('Canto da Revoada: compra 1 carta.')}}
  if(u.name==='Batedor Desertor'){const o=G.p[1-p];const top=o.deck[o.deck.length-1];log(`${G.p[p].name}: Batedor Desertor olha a carta do topo do deck de ${o.name}.`);if(top&&typeof window!=='undefined'&&window.__calShow)window.__calShow(p,'Topo do deck do adversário',[top])}
  if(u.kw.eclosao)spawnLarvae(p,u.kw.eclosao,u.c.cl);if(u.name==='Barreira de Energia'&&u.loc==='board'){const x=token('Campo de Energia',p,0,2,{t:'Construção',cl:'',cat:'Ficha',h:'Barreira. Não vai para o cemitério.',nat:'Humanos'});const cs=placementCells(p,x).filter(c=>Math.abs(c.r-u.r)+Math.abs(c.c-u.col)===1);if(cs.length>1&&typeof window!=='undefined'&&window.__calPlace){window.__calPlace(p,x,cs,u)}else if(cs.length){placeOnBoard(x,cs[0].r,cs[0].c);x.fresh=true;log(`${G.p[p].name} cria um Campo de Energia 0/2 ao lado da Barreira.`)}else{UID--;log('Barreira de Energia: sem casa vazia adjacente para o Campo de Energia.')}}if(u.name==='Kraken, Soberano dos Oito')addMadness(1-p,2);if(u.name==='Arauto da Octarquia')addMadness(1-p,1);
  if(hasDoc(1-p,'Informante Infiltrado')&&(isUnit(u)||u.c.t==='Construção'))hurtPlayer(p,1,null);
  if(isUnit(u))G.p[p].playedUnit=true}
-function playCard(p,u,target,disc,opts={}){const P=G.p[p];if(!canPlay(p,u))return false;if(target&&target.base&&!canBaseTake(p,u))return false;let k=target&&target.base?baseCost(u):effCost(p,u);let necroN=0;if(isNecro(u)){const want=opts.necro!=null?opts.necro:necroShort(p,k);const r=necroK(p,u,k,want);k=r.k;necroN=r.n}if(!canAffordK(p,k))return false;if(necroN){const ex=P.grave.splice(0,necroN);P.exiled=(P.exiled||[]).concat(ex);log(`Necrófago: ${P.name} remove ${necroN} carta(s) do cemitério para pagar ${u.name}.`)}if(k.D>(disc||[]).length)return false;
- markCost(p,u);P.actions--;payR(p,k.R);discardCards(p,(disc||[]).slice(0,k.D));P.hand.splice(P.hand.indexOf(u),1);if(u.c.t==='Construção'&&P.consDisc)clearConsDisc(p);
+function playCard(p,u,target,disc,opts={}){const P=G.p[p];if(!canPlay(p,u))return false;if(target&&target.base&&!canBaseTake(p,u))return false;let k=target&&target.base?baseCost(u):effCost(p,u);let necroN=0;if(isNecro(u)){const want=opts.necro!=null?opts.necro:necroShort(p,k);const r=necroK(p,u,k,want);k=r.k;necroN=r.n}if(!canAffordK(p,k))return false;if(necroN){let ex;if(opts.necroIdx&&opts.necroIdx.length===necroN){const ix=opts.necroIdx.slice().sort((a,b)=>b-a);ex=ix.map(i=>P.grave.splice(i,1)[0]).filter(Boolean)}else ex=P.grave.splice(0,necroN);P.exiled=(P.exiled||[]).concat(ex);log(`Necrófago: ${P.name} remove ${necroN} carta(s) do cemitério para pagar ${u.name}.`)}if(k.D>(disc||[]).length)return false;
+ markCost(p,u);P.actions--;payR(p,k.R);discardCards(p,(disc||[]).slice(0,k.D),true);P.hand.splice(P.hand.indexOf(u),1);if(u.c.t==='Construção'&&P.consDisc)clearConsDisc(p);
  {const L=leaderOf(p);if(L&&L.name==='Brakkar, Rei-Pinça de Tongata'&&u.c.t==='Construção'&&P.brakkarT!==G.turnNo){P.brakkarT=G.turnNo;P.actions++;log('Brakkar: a primeira construção do turno não gasta ação.')}}
  const t=u.c.t,nm=P.name;
  if(t==='Unidade'||t==='Construção'){u.fresh=true;u.inT=G.turnNo;if(target&&target.base){u.loc='base';P.base.push(u)}else placeOnBoard(u,target.r,target.c);
@@ -429,32 +441,33 @@ function playCard(p,u,target,disc,opts={}){const P=G.p[p];if(!canPlay(p,u))retur
 
 // ----- habilidades ativadas -----
 // tap: vira; cost {R,D}; t: alvo; use(u,t)
+function ninhoKw(c){const names=(typeof CALKW!=='undefined'?CALKW:[]);return(c.h||'').split(/[;.]\s*/).map(x=>x.trim()).filter(x=>x&&names.some(k=>k!=='ativar'&&k!=='sacrifique'&&k!=='preparar'&&x.toLowerCase().startsWith(k))).join('; ')}
 const AB={
  'Acampamento Rebelde':{label:'Ativar: crie 1 ficha Desertor 1/1 na base (máx. 2)',tap:1,cond:u=>[...G.p[u.owner].base,...boardCards(u.owner)].filter(x=>x.name==='Desertor').length<2,use:u=>{const P=G.p[u.owner];const x=token('Desertor',u.owner,1,1,{nat:'Rebelde',cl:'Desertor',cat:'Ficha'});x.fresh=true;if(toBase(u.owner,x))log(`${P.name}: Acampamento Rebelde cria 1 ficha Desertor na base.`)}},
- 'Grande Poraquê':{label:'Ativar: 2 de dano nos inimigos adjacentes',tap:1,board:1,use:u=>{for(const x of orthAdjUnits(u,1-u.owner))dealDamage(null,x,2)}},
- 'Poraquê Gerador':{label:'Ativar: 2 de dano (até 1 coluna)',tap:1,board:1,t:'enemyUnit',f:(u,x)=>Math.abs(x.col-u.col)<=1,use:(u,t)=>dealDamage(null,t,2)},
+ 'Turuí, o Grande Poraquê':{label:'Ativar: 2 de dano nos inimigos adjacentes',tap:1,board:1,use:u=>{for(const x of orthAdjUnits(u,1-u.owner))dealDamage(null,x,2)}},
+ 'Poraquê Gerador':{label:'Ativar: 2 de dano numa unidade inimiga adjacente ou na diagonal próxima',tap:1,board:1,t:'enemyUnit',f:(u,x)=>x.loc==='board'&&Math.abs(x.r-u.r)<=1&&Math.abs(x.col-u.col)<=1,use:(u,t)=>dealDamage(null,t,2)},
  'Catapulta de Conchas':{label:'1R, Ativar: 2 de dano no tabuleiro',tap:1,R:1,t:'enemyAny',use:(u,t)=>dealDamage(u,t,2)},
  'Grito Estridente':{label:'Ativar: alvo recebe -1/-2 no turno',tap:1,board:1,t:'enemyUnit',use:(u,t)=>{t.tA-=1;t.tD-=2}},
  'Ladrão Esguio':{label:'Ativar: compre 1 e descarte 1',tap:1,use:u=>{draw(G.p[u.owner]);queueDiscard(u.owner,1,'Ladrão Esguio')}},
  'Contrabandista':{label:'Ativar: descarte 1 e compre 1',tap:1,cond:u=>G.p[u.owner].hand.length>0,use:u=>queueDiscard(u.owner,1,'Contrabandista',{after:{draw:1}})},
  'Drone de Investigação':{label:'Ativar: olhe a carta do topo do deck do adversário',tap:1,use:u=>queuePeek(u.owner,'Drone de Investigação',1,'opp',[])},
- 'Coruja Vigia':{label:'Ativar: olhe a carta do topo do deck do adversário',tap:1,use:u=>queuePeek(u.owner,'Coruja Vigia',1,'opp',[])},
+ 'Coruja Vigia':{label:'Ativar: olhe o topo do deck do adversário (pode ir para o fundo)',tap:1,use:u=>queuePeek(u.owner,'Coruja Vigia',1,'opp',['bottom'])},
  'Vigia Noturno':{label:'Ativar: olhe a mão do adversário',tap:1,use:u=>revealOppHand(u.owner,'Vigia Noturno')},
  'Patrulheiros do Bosque':{label:'Ativar: olhe o topo do seu deck (pode ir para o fundo)',tap:1,use:u=>queuePeek(u.owner,'Patrulheiros do Bosque',1,'own',['bottom'])},
  'Prole Abençoada':{label:'1R, Sacrifique: busque uma unidade Anfíbios',R:1,sac:1,use:u=>tutor(u.owner,c=>c.nat==='Anfíbios'&&c.t==='Unidade','uma unidade Anfíbios')},
  'Diatus':{label:'1R, Ativar: Parasitar 2',tap:1,R:1,board:1,t:'enemyUnit',f:(u,x)=>!/herói|líder/i.test(x.c.cat||''),use:(u,t)=>{t.eggs+=2;log(`${t.name} recebe 2 ovos.`)}},
  'Matriarca Pulgão':{label:'Ativar: crie ficha Pulgão 0/2 na base',tap:1,use:u=>{const x=token('Pulgão (ficha)',u.owner,0,2,{h:'Sacrifique: gere 1 energia.',nat:'Insetos',cl:'Sternhus'});x.fresh=false;toBase(u.owner,x)}},
- 'Esquadrão Bombardeiro':{label:'Ativar: 1 de dano em todas as unidades inimigas',tap:1,board:1,use:u=>{for(const x of boardCards(1-u.owner).filter(isUnit))dealDamage(null,x,1)}},
+ 'Esquadrão Bombardeiro':{label:'1R, Ativar: 1 de dano em todas as unidades inimigas',tap:1,R:1,board:1,use:u=>{for(const x of boardCards(1-u.owner).filter(isUnit))dealDamage(null,x,1)}},
  'Hipnotizador Exuberante':{label:'1R, Ativar: o adversário descarta 1 carta',tap:1,R:1,use:u=>queueDiscard(1-u.owner,1,'Hipnotizador Exuberante')},
  'Apache 2V':{label:'Ativar: 2 de dano numa unidade com Voar',tap:1,board:1,t:'enemyUnit',f:(u,x)=>hasK(x,'voar'),use:(u,t)=>dealDamage(null,t,2)},
- 'Daggoon':{label:'1R: teleporta para uma casa vazia do campo de batalha (1 vez por turno, antes de atacar)',R:1,board:1,cond:u=>!u.attacked&&u.dagT!==G.turnNo,use:u=>{u.dagT=G.turnNo;const cs=[];for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++)if(G.board[r][c]===null)cs.push({r,c});if(!cs.length)return;const go=c=>{if(!c||!alive(u))return;const from={r:u.r,c:u.col};const r0=u.r;G.board[u.r][u.col]=null;placeOnBoard(u,c.r,c.c);u.moved=true;log(`Daggoon se teleporta para outra casa.`);const inv=c.r===rearRow(1-u.owner)&&r0!==c.r;if(typeof window!=='undefined'&&window.__calAfterMove)window.__calAfterMove(u,inv,from)};if(typeof window!=='undefined'&&window.__calCell)window.__calCell(u.owner,cs,go,'Daggoon: para onde?');else go(cs[0])}},
+ 'Daggoon':{noReact:1,label:'1R: teleporta para uma casa vazia do campo de batalha (1 vez por turno, antes de atacar)',R:1,board:1,cond:u=>!u.attacked&&u.dagT!==G.turnNo,use:u=>{u.dagT=G.turnNo;const cs=[];for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++)if(G.board[r][c]===null)cs.push({r,c});if(!cs.length)return;const go=c=>{if(!c||!alive(u))return;const from={r:u.r,c:u.col};const r0=u.r;G.board[u.r][u.col]=null;placeOnBoard(u,c.r,c.c);u.moved=true;log(`Daggoon se teleporta para outra casa.`);const inv=c.r===rearRow(1-u.owner)&&r0!==c.r;if(typeof window!=='undefined'&&window.__calAfterMove)window.__calAfterMove(u,inv,from)};if(typeof window!=='undefined'&&window.__calCell)window.__calCell(u.owner,cs,go,'Daggoon: para onde?');else go(cs[0])}},
  'Olho Laser':{label:'Ativar: dano igual ao Ataque (campo de batalha, ou base se estiver invadindo)',tap:1,board:1,t:'enemyAll',f:(u,x)=>(x.loc==='board'&&isUnit(x))||(x.loc==='base'&&!x.isLeader&&invadedBase(u)),use:(u,t)=>dealDamage(null,t,atk(u))},
  'Gigante da Pradaria':{label:'2D: dano igual ao custo total das cartas descartadas',D:2,t:'enemyAll',f:(u,x)=>x.loc==='board',use:(u,t)=>{const n=G.__discSum||0;dealDamage(null,t,n);log(`Gigante da Pradaria arremessa: ${n} de dano em ${t.name}.`)}},
  'Eckiix, o Protetor':{label:'1D: protege suas unidades a até 1 casa (diagonal conta) até o fim do turno',D:1,board:1,use:u=>{G.p[u.owner].eck={uid:u.uid,t:G.turnNo};log('Eckiix assume a guarda: o dano de combate em suas unidades vizinhas vai para ele até o fim do turno.')}},
  'Hoppu Yasai, o Lutador':{label:'Ativar: imobiliza uma unidade (sem atacar, defender, mover; -1/-1) enquanto Hoppu ficar virado',tap:1,t:'enemyUnit',use:(u,t)=>{t.hoppu=u.uid;checkDeaths()}},
  'Coletor Subterrâneo':{label:'Ativar: gere 1 energia',tap:1,use:u=>{G.p[u.owner].pool++}},
  'Xamã da Chuva':{label:'Ativar: gere 1 energia',tap:1,use:u=>{G.p[u.owner].pool++}},
- 'Ninja do Pântano':{label:'Ativar: 2 de dano numa unidade',tap:1,board:1,t:'enemyUnit',use:(u,t)=>dealDamage(null,t,2)},
+ 'Ninja do Pântano':{label:'1R, Ativar: 2 de dano numa unidade',tap:1,R:1,board:1,t:'enemyUnit',use:(u,t)=>dealDamage(null,t,2)},
  'Destruidor Subterrâneo':{label:'Ativar: dano = Ataque numa construção',tap:1,board:1,t:'enemyAny',f:(u,x)=>x.c.t==='Construção',use:(u,t)=>dealDamage(null,t,atk(u))},
  'Vidente':{label:'1R, Ativar: olhe a mão do adversário e escolha 1 para ele descartar',tap:1,R:1,use:u=>queueOppPick(u.owner,'Vidente')},
  'Templo da Inspiração':{label:'Ativar: unidade sua ganha +2/+0',tap:1,t:'ownUnit',use:(u,t)=>t.buffs.push({a:2,exp:G.turnNo+1})},
@@ -488,6 +501,8 @@ Object.assign(AB,{
  'Marih Thakas':{label:'Ativar: Trégua numa unidade alvo (Reação)',tap:1,react:1,t:'anyUnit',use:(u,t)=>{t.truceT=G.turnNo;log(`Marih Thakas media uma trégua: ${t.name} não ataca nem pode ser atacada até o fim do turno.`)}},
  'Oduru, o Mandril Rubro':{label:'Ativar, Desafio: uma unidade inimiga só pode atacar este Líder até o fim da rodada (Reação)',tap:1,react:1,t:'enemyUnit',f:(u,x)=>x.loc==='board',use:(u,t)=>{t.chal={by:u.uid,t:G.turn===t.owner?G.turnNo:G.turnNo+1};log(`${u.name} desafia ${t.name}: até o fim da rodada, ela só pode atacá-lo.`)}},
  'Tecelã de Teias':{label:'Ativar: unidade inimiga a até 2 casas não se move até o fim da rodada',tap:1,t:'enemyUnit',f:(u,x)=>u.loc==='board'&&x.loc==='board'&&Math.abs(u.r-x.r)+Math.abs(u.col-x.col)<=2,use:(u,t)=>{t.noMoveUntil=Math.max(t.noMoveUntil||0,G.turnNo+1);log(`${u.name} prende ${t.name} na teia: não se move até o fim da rodada.`)}},
+ 'Orius, a Fortaleza nas Nuvens':{label:'1R, Ativar: coloque na sua mão 1 carta sob Orius',tap:1,R:1,cond:u=>(u.under||[]).length>0,use:u=>{const go=n=>{const i=u.under.indexOf(n);if(i<0)return;u.under.splice(i,1);const x=mk(n,u.owner);x.loc='hand';G.p[u.owner].hand.push(x);log(`Orius: ${G.p[u.owner].name} pega ${n} de baixo da fortaleza.`)};if(typeof window!=='undefined'&&window.__calPickName&&u.under.length>1)window.__calPickName(u.owner,'Orius: qual carta vai para a mão?',u.under.slice(),go);else go(u.under[u.under.length-1])}},
+ 'Ninho Avançado':{label:'1D: crie uma ficha Filhote de Ninho 2/2 com o clã e as palavras-chave da unidade sob o Ninho',D:1,cond:u=>(u.under||[]).length>0,use:u=>{const src=CARDS[u.under[0]];const cl=src.cl||'';const kws=ninhoKw(src);spawnTokens(u.owner,1,()=>token('Filhote de '+src.n,u.owner,2,2,{nat:'Aves',cl,cat:'Ficha',h:kws}),'Filhote de Ninho')}},
  'Ostra Perlífera':{label:'Ativar: gere 1 energia',tap:1,use:u=>{G.p[u.owner].pool++}},
  'Criadouro':{label:'Ativar: crie 1 Alevino 1/1 na base',tap:1,use:u=>{const x=token('Alevino (ficha)',u.owner,1,1,{nat:'Peixes',cl:'',cat:'Ficha'});x.fresh=true;x.inT=G.turnNo;toBase(u.owner,x)}},
 });
@@ -505,24 +520,24 @@ function useQuick(u,i,k){const q=quickAbs(u)[i];const P=G.p[u.owner];k=Math.max(
  else done=false;
  log(`${u.name}: paga ${q.R*k}R${k>1?` (${k} vezes)`:''}. ${t}${done?'':' (efeito manual)'}.`);return true}
 function hasActivation(u){return!!(AB[u.name]||genAb(u)||(u.kw.ecdise&&!u.ecdUsed)||quickAbs(u).length)}
-const isReactAb=u=>{const a=AB[u.name];return!!(a&&a.react)||!!u.kw.escapista||(u.whisper||0)>0||/pode ser usad[ao] como rea[çc][ãa]o/i.test(u.c.h||'')};
+const isReactAb=u=>{const a=AB[u.name];return!!(a&&!a.noReact)||!!(!a&&genAb(u))||!!u.kw.escapista||(u.whisper||0)>0||/pode ser usad[ao] como rea[çc][ãa]o/i.test(u.c.h||'')};
 function abilities(u){if(G.over||!alive(u))return[];const mine=G.turn===u.owner;if(!mine&&!isReactAb(u))return[];const o=[];const P=G.p[u.owner];if(P.actions<1)return o;if(isSick(u)&&mine)return o;
  if((u.whisper||0)>0&&P.actions>=2)o.push({id:'unwhisper',label:`Remover 1 Sussurro (${u.whisper}), 2 ações`,t:null});
  if(u.kw.escapista&&isUnit(u)&&!u.isLeader){const k=parseCost(u.kw.escapista.toUpperCase());if(k.R<=energyAvail(u.owner)&&k.D<=P.hand.length)o.push({id:'escape',label:`${u.kw.escapista.toUpperCase()}, Escapista: volta para a mão (Reação)`,t:null})}
  if(mine&&u.kw.ecdise&&!u.ecdUsed&&u.dmg>0&&!u.attacked&&!u.tapped&&energyAvail(u.owner)>=1)o.push({id:'ecdise',label:'1R, Ecdise (uma vez): cura todo o dano e +1/+1',t:null});
  const a=AB[u.name];if(a){if(a.tap&&(u.tapped||u.attacked&&isUnit(u)))return o;if(a.board&&u.loc!=='board')return o;if(a.once&&u.onceUsed===G.turnNo)return o;
-  if((a.R||0)>energyAvail(u.owner)||(a.D||0)>P.hand.length)return o;if(a.cond&&!a.cond(u))return o;if(!mine&&!a.react)return o;o.push({id:'ab',label:a.label,t:a.t||null})}
+  if((a.R||0)>energyAvail(u.owner)||(a.D||0)>P.hand.length)return o;if(a.cond&&!a.cond(u))return o;if(!mine&&a.noReact)return o;o.push({id:'ab',label:a.label,t:a.t||null})}
  if(!a){const g=genAb(u);if(g&&!u.tapped&&!(u.attacked&&isUnit(u))&&g.R<=energyAvail(u.owner))o.push({id:'gen',label:'Ativar (efeito manual): '+g.txt,t:null})}
  return o}
 function abilityTargets(u,ab){if(ab.id!=='ab')return[];const a=AB[u.name];const opp=1-u.owner;const f=a.f?(x=>a.f(u,x)):(()=>true);
  if(a.t==='enemyUnit')return enT(u.owner).filter(f);if(a.t==='anyUnit')return[...units(0),...units(1)].filter(x=>canBeTargetedBy(x,u.owner)&&!x.trap).filter(f);if(a.t==='enemyAny')return boardCards(opp).filter(x=>canBeTargetedBy(x,u.owner)).filter(f);if(a.t==='enemyAll')return[...boardCards(opp),...G.p[opp].base].filter(x=>!x.trap&&!x.hidden&&canBeTargetedBy(x,u.owner)).filter(f);if(a.t==='ownUnit')return units(u.owner).filter(f);return[]}
 function useAbility(u,id,t,disc){const ab=abilities(u).find(a=>a.id===id);if(!ab)return false;if(ab.t&&!abilityTargets(u,ab).includes(t))return false;
  const P=G.p[u.owner];P.actions--;
- if(id==='ecdise'){payR(u.owner,1);u.tapped=true;u.dmg=0;u.cnt++;u.ecdUsed=true;log(`${u.name} usa Ecdise.`);if(u.name==='Lagosta Imortal'){draw(P);draw(P);log('Lagosta Imortal: compra 2 cartas.')}if(hasCons(u.owner,'Berçário de Muda')&&P.bercT!==G.turnNo){P.bercT=G.turnNo;draw(P);log('Berçário de Muda: compra 1 carta.')}checkDeaths();return true}
+ if(id==='ecdise'){payR(u.owner,1);u.tapped=true;u.dmg=0;u.cnt++;u.ecdUsed=true;log(`${u.name} usa Ecdise.`);if(u.name==='Ondara, a Lagosta Imortal'){draw(P);draw(P);log('Lagosta Imortal: compra 2 cartas.')}if(hasCons(u.owner,'Berçário de Muda')&&P.bercT!==G.turnNo){P.bercT=G.turnNo;draw(P);log('Berçário de Muda: compra 1 carta.')}checkDeaths();return true}
  if(id==='unwhisper'){P.actions--;u.whisper=Math.max(0,(u.whisper||0)-1);log(`${G.p[u.owner].name} afasta um Sussurro de ${u.name}.`);if(G.whQ)G.whQ=G.whQ.filter(q=>q.uid!==u.uid||u.whisper>=3);return true}
- if(id==='escape'){const k=parseCost(u.kw.escapista.toUpperCase());if(k.R)payR(u.owner,k.R);if(k.D){const d=disc&&disc.length?disc:P.hand.slice().sort((a,b)=>totalCost(a.c)-totalCost(b.c)).slice(0,k.D);discardCards(u.owner,d.slice(0,k.D))}log(`${u.name} usa Escapista.`);bounce(u);return true}
+ if(id==='escape'){const k=parseCost(u.kw.escapista.toUpperCase());if(k.R)payR(u.owner,k.R);if(k.D){const d=disc&&disc.length?disc:P.hand.slice().sort((a,b)=>totalCost(a.c)-totalCost(b.c)).slice(0,k.D);discardCards(u.owner,d.slice(0,k.D),true)}log(`${u.name} usa Escapista.`);bounce(u);return true}
  if(id==='gen'){const g=genAb(u);if(g.R)payR(u.owner,g.R);u.tapped=true;log(`${u.name} ativa. Efeito manual: ${g.txt}`);return true}
- const a=AB[u.name];if(a.R)payR(u.owner,a.R);G.__discSum=0;if(a.D){let d=disc&&disc.length?disc:[];if(d.length<a.D)d=[...d,...P.hand.filter(x=>!d.includes(x)).sort((x,y)=>totalCost(x.c)-totalCost(y.c)).slice(0,a.D-d.length)];d=d.slice(0,a.D);G.__discSum=d.reduce((s,x)=>s+totalCost(x.c),0);discardCards(u.owner,d)}
+ const a=AB[u.name];if(a.R)payR(u.owner,a.R);G.__discSum=0;if(a.D){let d=disc&&disc.length?disc:[];if(d.length<a.D)d=[...d,...P.hand.filter(x=>!d.includes(x)).sort((x,y)=>totalCost(x.c)-totalCost(y.c)).slice(0,a.D-d.length)];d=d.slice(0,a.D);G.__discSum=d.reduce((s,x)=>s+totalCost(x.c),0);discardCards(u.owner,d,true)}
  if(a.tap)u.tapped=true;if(a.once)u.onceUsed=G.turnNo;
  log(`${u.name}: ${a.label}${t?' em '+t.name:''}.`);
  if(a.sac){a.use(u,t);destroy(u,null)}else a.use(u,t);checkDeaths();return true}
@@ -532,7 +547,7 @@ function startTurn(p){G.turn=p;G.turnNo++;G.deathsThisTurn=0;const P=G.p[p];
  for(const u of inPlay(p)){u.fresh=false;u.moved=false;u.attacked=false;u.tapped=(u.stayTapped||0)>=G.turnNo;u.defBy=0;u.sfUsed=false;u.tintaUsed=false}
  for(const u of inPlay(1-p)){u.defUsed=false;u.tintaUsed=false}
  for(const e of P.energy)e.tapped=false;P.actions=5;P.pool=0;P.energyPlayed=false;P.playedUnit=false;
- log(`— Turno ${G.turnNo}: ${P.name} —`);
+ log(`— Turno ${G.turnNo}: ${P.name} —`);for(const x of units(1-p))if((x.whisper||0)>=3)queueWhisper(x,p);
  if(P.madness>0)G.madAsk={p};
  for(const x of units(1-p))if((x.whisper||0)>=3)queueWhisper(x,p);
  let n=2;if(G.turnNo===1)n=OPT.draw==='first1'?1:0;else if(G.turnNo===2&&OPT.draw==='second1')n=1;
@@ -561,14 +576,14 @@ const isTrapCard=c=>c.t==='Armadilha'||(c.t==='Reação'&&isPreparar(c));
 function canPayCost(p,u,k){const P=G.p[p];k=k||u.cost;return k.R<=energyAvail(p)&&k.D<=P.hand.length-1}
 function canPlayManual(p,u){const P=G.p[p];if(G.over||P.actions<1||!canPayCost(p,u,effCost(p,u)))return false;if(u.c.t==='Reação')return true;return G.turn===p&&!['Recurso','Recurso Básico','Armadilha'].includes(u.c.t)}
 function playManual(p,u,disc){const P=G.p[p];if(!canPlayManual(p,u))return false;const k=effCost(p,u);if(k.D>(disc||[]).length)return false;
- markCost(p,u);P.actions--;payR(p,k.R);discardCards(p,(disc||[]).slice(0,k.D));P.hand.splice(P.hand.indexOf(u),1);
+ markCost(p,u);P.actions--;payR(p,k.R);discardCards(p,(disc||[]).slice(0,k.D),true);P.hand.splice(P.hand.indexOf(u),1);
  if(u.c.t==='Doutrina'){u.loc='doc';P.docs.push(u)}else{P.grave.push(u.name);u.loc='grave'}
  log(`${P.name} joga ${u.name}. Efeito manual: ${u.c.h||'(sem texto)'}`);return true}
 // Armadilhas ficam embaixo da casa: não ocupam a casa, unidades entram normalmente. Uma armadilha por casa.
 function trapCells(p){const T=G.traps||[];const o=[];for(const r of ownRows(p))for(let c=0;c<COLS;c++)if(!T.some(t=>!t.base&&t.r===r&&t.col===c))o.push({r,c});return o}
 function canSetTrap(p,u){const P=G.p[p];return !G.over&&G.turn===p&&isTrapCard(u.c)&&P.actions>=1&&canPayCost(p,u)}
 function setTrap(p,u,target,disc){const P=G.p[p];if(!canSetTrap(p,u))return false;const k=u.cost;if(k.D>(disc||[]).length)return false;
- P.actions--;payR(p,k.R);discardCards(p,(disc||[]).slice(0,k.D));P.hand.splice(P.hand.indexOf(u),1);
+ P.actions--;payR(p,k.R);discardCards(p,(disc||[]).slice(0,k.D),true);P.hand.splice(P.hand.indexOf(u),1);
  {const L=leaderOf(p);if(L&&L.name==='Sykharn, o Usurpador'&&P.sykT!==G.turnNo){P.sykT=G.turnNo;P.actions++;log('Sykharn: a primeira Armadilha do turno não gasta ação.')}}
  u.trap=true;u.hidden=true;u.fresh=false;u.loc='trap';G.traps=G.traps||[];if(target&&target.base){u.base=true}else{u.base=false;u.r=target.r;u.col=target.c}G.traps.push(u);
  log(`${P.name} prepara uma carta virada para baixo${u.base?' na base':''}.`);return true}
