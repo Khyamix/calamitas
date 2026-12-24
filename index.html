@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Calamitas Online v0.6.5</title>
+<title>Calamitas Online v0.6.7</title>
 <link rel="icon" href="data:,">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Barlow+Semi+Condensed:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
 <style>
@@ -289,9 +289,12 @@ body.bigb .sq .kwi i{font-size:14px;width:20px;height:20px;line-height:20px}
 .ltg{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
 .card.ltc.sel{outline:3px solid #2f9e5a;outline-offset:1px}
 .card.ltc .ft button{padding:2px 10px}
+.kwi i.landed{background:#7a5a2a!important;opacity:.95}
+.kwi i.landed svg{opacity:.55}
+.kwi i .ldx{font-size:9px;color:#ffd27a;margin-left:-3px}
 </style></head><body>
 <header>
- <h1>Calamitas <span>Online · v0.6.5</span></h1>
+ <h1>Calamitas <span>Online · v0.6.7</span></h1>
  <nav><a href="#decks" data-v="decks">Meus decks</a><a href="#montar" data-v="montar">Montar deck</a><a href="#partida" data-v="partida">Partida</a><a href="arte.html" title="Preparar artes das cartas para o GitHub">Artes</a></nav>
  <div id="sync"><i></i><span>Conectando…</span></div>
 </header>
@@ -329,10 +332,10 @@ body.bigb .sq .kwi i{font-size:14px;width:20px;height:20px;line-height:20px}
 <dialog id="dCode"><h3>Código do deck</h3><p class="small muted">Copie e mande para o seu irmão; ele importa em “Importar código”.</p><textarea id="codeTxt" readonly></textarea><div class="row" style="margin-top:8px"><button class="pri" id="codeCopy">Copiar</button><button id="codeX">Fechar</button></div></dialog>
 <dialog id="dAsk"><h3 id="askT"></h3><p id="askP"></p><div class="row"><button class="pri" id="askOk">Confirmar</button><button id="askX">Cancelar</button></div></dialog>
 <script>window.__dbReady=new Promise(r=>{addEventListener('calamitas-db-ready',()=>r(true),{once:true});setTimeout(()=>r(false),12000)});window.claude={use:async n=>{const ok=await window.__dbReady;return ok&&window.claude.__real?window.claude.use(n):null}};</script>
-<script type="module" src="firebase-shim.js?v=20261223c"></script>
-<script src="rules.js?v=20261223c"></script>
-<script src="icons.js?v=20261223c"></script>
-<script src="app.js?v=20261223c"></script>
-<script src="engine.js?v=20261223c"></script>
-<script src="battle.js?v=20261223c"></script>
+<script type="module" src="firebase-shim.js?v=20261224b"></script>
+<script src="rules.js?v=20261224b"></script>
+<script src="icons.js?v=20261224b"></script>
+<script src="app.js?v=20261224b"></script>
+<script src="engine.js?v=20261224b"></script>
+<script src="battle.js?v=20261224b"></script>
 </body></html>

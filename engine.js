@@ -11,7 +11,7 @@ function meleeReach(dr,dc){return OPT.adj==='col'?(dc===0&&dr===1):OPT.adj==='or
 
 function parseCost(s){let R=0,D=0;if(!s||s==='-'||s==='None')return{R,D};for(const part of String(s).split(';')){const m=part.trim().match(/^(\d*)([RD])$/);if(m){const n=+(m[1]||1);if(m[2]==='R')R+=n;else D+=n}}return{R,D}}
 function kwOf(c){const t=(c.h||'').toLowerCase();const num=re=>{const m=t.match(re);return m?+m[1]:0};const inim=t.match(/inimigo (\S+) (\d)/);
- return{voar:c.t!=='Modificação'&&/(^|[.;]\s*)voar\b/.test(t),interceptar:/interceptar/.test(t)&&(c.t==='Unidade'||c.t==='Construção'),alcance:/longo alcance/.test(t)?0:(/\balcance\b/.test(t)&&c.t==='Unidade'?(num(/alcance (\d)/)||1):0),longo:/longo alcance/.test(t)&&c.t==='Unidade',antecip:/antecipa/.test(t)&&c.t==='Unidade',inic:/iniciativa/.test(t)&&c.t!=='Tática',escudo:num(/escudo (\d)/),
+ return{voar:c.t!=='Modificação'&&/(^|[.;]\s*)voar\b/.test(t),pairar:/(^|[.;]\s*)pairar\b/.test(t),interceptar:/interceptar/.test(t)&&(c.t==='Unidade'||c.t==='Construção'),alcance:/longo alcance/.test(t)?0:(/\balcance\b/.test(t)&&c.t==='Unidade'?(num(/alcance (\d)/)||1):0),longo:/longo alcance/.test(t)&&c.t==='Unidade',antecip:/antecipa/.test(t)&&c.t==='Unidade',inic:/iniciativa/.test(t)&&c.t!=='Tática',escudo:num(/escudo (\d)/),
  veneno:num(/veneno (\d)/),atropelar:/^atropelar|; ?atropelar/.test(t),sangue:/sangue na [áa]gua/.test(t),aquatico:/aqu[áa]tico/.test(t),rasante:/rasante|mobilidade/.test(t),
  tocaia:/tocaia/.test(t),segundo:/segundo f[ôo]lego/.test(t),contra:/contra[- ]ataque/.test(t)?(num(/contra[- ]ataque (\d)/)||2):0,defensor:/defensor/.test(t)&&c.t==='Unidade',cerco:/cerco/.test(t)&&c.t!=='Tática'?(num(/cerco (\d)/)||1):0,
  ecdise:/ecdise/.test(t),barreira:/barreira/.test(t)&&c.t==='Construção',onboard:/pode ser colocada no (tabuleiro|campo de batalha)/.test(t),rebanho:/(^|[.;]\s*)rebanho\b/.test(t)&&c.t==='Unidade',escapista:(t.match(/escapista (\d*[rd])/)||[])[1]||'',antiaereo:/anti-?a[ée]reo/.test(t),
@@ -182,7 +182,8 @@ function onDeath(u,killer){const p=u.owner,opp=1-p;G.deathQ=G.deathQ||[];G.death
  if(u.name==='Baiacu Espinhoso'&&u.r>=0){}}
 
 // ----- ataque -----
-function voarOk(a,t){if(OPT.voar==='mob'||OPT.voar==='mob2')return true;return!hasK(t,'voar')||hasK(a,'voar')||a.kw.alcance||hasK(a,'alcance')||a.kw.longo||hasK(a,'longo')||a.kw.antiaereo||hasK(a,'sniper')}
+function isLanded(u){return!!(u&&u.landed&&hasK(u,'voar')&&!hasK(u,'pairar'))}
+function voarOk(a,t){if(OPT.voar==='mob'||OPT.voar==='mob2')return true;return!hasK(t,'voar')||isLanded(t)||hasK(a,'voar')||a.kw.alcance||hasK(a,'alcance')||a.kw.longo||hasK(a,'longo')||a.kw.antiaereo||hasK(a,'sniper')}
 function reachOk(a,t){if(hasK(a,'sniper')&&a.loc==='board')return true;if((a.kw.longo||hasK(a,'longo'))&&a.loc==='board'){if(t.loc==='board')return true;if(t.loc==='base')return a.r===rearRow(1-a.owner);return false}
  const opp=1-a.owner;if(t.loc==='base')return a.loc==='board'&&a.r===rearRow(opp);
  if(a.loc==='base')return isUnit(a)&&t.r===rearRow(a.owner);
@@ -274,7 +275,7 @@ function checkDeathsCombat(a,t){for(const u of[...boardCards(),...G.p[0].base,..
   destroy(u,killer)}runPost()}
 function onPlayerHit(a){if(['Patrulheiro Dedicado','Mestre das Trocas'].includes(a.name)){draw(G.p[a.owner]);log(`${a.name}: compra 1 carta.`)}
  if(a.name==='Esquadrão de Ataque'){const P=G.p[a.owner];const i=P.deck.findIndex(n=>CARDS[n].cl==='Waspus'&&CARDS[n].t==='Unidade');if(i>=0){const n=P.deck.splice(i,1)[0];shuffle(P.deck);const x=mk(n,a.owner);x.loc='hand';P.hand.push(x);log('Esquadrão de Ataque busca outra Waspus.')}}}
-function doAttack(a,t){if(!canAttack(a,t))return false;a.attacked=true;combat(a,t);return true}
+function doAttack(a,t){if(!canAttack(a,t))return false;a.attacked=true;a.flew=true;combat(a,t);return true}
 // Sabotador: ao invadir, se sobreviver à Defesa da base, causa dano igual ao Ataque numa construção inimiga (uma vez por invasão)
 function sabTargets(u){const o=1-u.owner;if(hasDoc(o,'Elevação das Águas'))return[];return inPlay(o).filter(x=>x.c.t==='Construção'&&alive(x)&&!x.trap&&canBeTargetedBy(x,u.owner))}
 function doSabotage(u,t){if(!alive(u)||!t||!alive(t))return;const n=dealDamage(u,t,atk(u));log(`Sabotador: ${u.name} causa ${n} de dano em ${t.name}.`);checkDeaths()}
@@ -544,7 +545,7 @@ function useAbility(u,id,t,disc){const ab=abilities(u).find(a=>a.id===id);if(!ab
 
 // ----- turnos -----
 function startTurn(p){G.turn=p;G.turnNo++;G.deathsThisTurn=0;const P=G.p[p];
- for(const u of inPlay(p)){u.fresh=false;u.moved=false;u.attacked=false;u.tapped=(u.stayTapped||0)>=G.turnNo;u.defBy=0;u.sfUsed=false;u.tintaUsed=false}
+ for(const u of inPlay(p)){u.fresh=false;u.moved=false;u.attacked=false;u.landed=false;u.flew=false;u.tapped=(u.stayTapped||0)>=G.turnNo;u.defBy=0;u.sfUsed=false;u.tintaUsed=false}
  for(const u of inPlay(1-p)){u.defUsed=false;u.tintaUsed=false}
  for(const e of P.energy)e.tapped=false;P.actions=5;P.pool=0;P.energyPlayed=false;P.playedUnit=false;
  log(`— Turno ${G.turnNo}: ${P.name} —`);for(const x of units(1-p))if((x.whisper||0)>=3)queueWhisper(x,p);
@@ -557,7 +558,7 @@ function startTurn(p){G.turn=p;G.turnNo++;G.deathsThisTurn=0;const P=G.p[p];
  if(hasDoc(p,'Ninho Fértil'))spawnLarvae(p,1,'Formicus');
  if(hasDoc(p,'Tecido Regenerativo'))for(const x of units(p))if(x.c.nat==='Moluscos')x.dmg=Math.max(0,x.dmg-1);
  if(hasDoc(p,'Mente Coletiva')&&G.p[1-p].deck.length){G.peekQ=(G.peekQ||[]).concat([{p,src:'Mente Coletiva',n:1}])}}
-function endTurn(){const p=G.turn;clearConsDisc(p);G.endingTurn=true;
+function endTurn(){const p=G.turn;clearConsDisc(p);G.endingTurn=true;for(const u of inPlay(p))if(isUnit(u)&&hasK(u,'voar')&&!hasK(u,'pairar')){u.landed=!(u.flew||u.moved||u.attacked||u.fresh);if(u.landed)log(`${u.name} pousa: até o próximo turno de ${G.p[p].name}, pode ser atacada por qualquer unidade.`)}
  if(hasCons(p,'Templo do Sol Poente')&&!units(p).some(x=>x.c.nat==='Répteis'&&x.attacked)){draw(G.p[p]);log('Templo do Sol Poente: compra 1 carta.')}
  {const L=leaderOf(p);if(L&&L.name==="Nyx'theral, Voz da Octarquia"&&G.p[1-p].hand.length<=3){log("Nyx'theral sussurra na mente do adversário.");addMadness(1-p,1)}}
  for(const x of units(1-p))if(x.name==='Polvo do Vazio'&&G.p[p].hand.length<=1){log(`Polvo do Vazio: ${G.p[p].name} tem a mente vazia.`);hurtPlayer(p,2,x)}
