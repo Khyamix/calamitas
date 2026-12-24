@@ -118,10 +118,24 @@ function cardHtml(c){
  ${artHTML(c.n,'g')||(window.CalIcons?`<div class="artph g" style="--nc:${R.NATCOL[c.nat]||'#999'}">${CalIcons.emblem(c.nat)}<small>arte em breve</small></div>`:'')}${c.h?`<div class="tx">${kwHtml(c.h)}</div>`:''}
  <div class="ft">${stat}${S.cur?`<span class="qty"><button data-q="-1" aria-label="Tirar uma">−</button><b>${q}</b><button data-q="1" aria-label="Pôr uma" ${q>=mx?'disabled':''}>+</button></span>`:''}</div></div>`;
 }
+function ltHtml(){const d=S.cur;const Ls=D.leaders.filter(l=>l.nat===d.nat),Ts=D.terr.filter(t=>t.nat==='Neutro'||t.nat===d.nat);
+ const lc=l=>`<div class="card ltc ${d.leader===l.n?'sel':''}" style="${nc(l.nat)}" data-pickleader="${esc(l.n)}" tabindex="0">
+ <div class="hd"><span class="nm">${esc(l.n)}</span><span class="cost"><span class="cst z">Líder</span></span></div>
+ <div class="meta"><span class="tbadge" style="--tc:#8a5a00">Líder</span> ${l.cl?'<b>'+esc(l.cl)+'</b>':''}${l.cat?' · '+esc(l.cat):''}</div>
+ ${artHTML(l.n,'g')||(window.CalIcons?`<div class="artph g" style="--nc:${R.NATCOL[l.nat]||'#999'}">${CalIcons.emblem(l.nat)}<small>arte em breve</small></div>`:'')}<div class="tx">${kwHtml(l.h||'')}</div>
+ <div class="ft"><span class="st"><span class="a" title="Ataque">⚔ ${l.a??0}</span><span class="df" title="Defesa (vida)">⛨ ${l.d??0}</span></span><button class="small">${d.leader===l.n?'✓ Escolhido':'Escolher'}</button></div></div>`;
+ const tc=t=>`<div class="card ltc ${d.terr===t.n?'sel':''}" style="${nc(t.nat==='Neutro'?'Rebeldes':t.nat)}" data-pickterr="${esc(t.n)}" tabindex="0">
+ <div class="hd"><span class="nm">${esc(t.n)}</span><span class="cost"><span class="cst z">Terr.</span></span></div>
+ <div class="meta"><span class="tbadge" style="--tc:#3a7a4a">Território</span> ${t.nat==='Neutro'?'Neutro (qualquer deck)':esc(t.nat)}</div>
+ ${artHTML(t.n,'g')}<div class="tx"><b>No seu campo:</b> ${kwHtml(t.b||'')}</div><div class="tx"><b>Ocupação:</b> ${esc(t.o||'Nenhuma.')}</div>
+ <div class="ft"><span></span><button class="small">${d.terr===t.n?'✓ Escolhido':'Escolher'}</button></div></div>`;
+ return `<details class="ltsec" ${S.ltClosed?'':'open'}><summary>Líder e Território do deck <span class="muted small">(clique para escolher; clique de novo para tirar)</span></summary>
+ <h4>Líderes (${esc(d.nat)})</h4><div class="ltg">${Ls.map(lc).join('')||'<p class="muted small">Nenhum Líder nesta nação.</p>'}</div>
+ <h4>Territórios</h4><p class="muted small">Ainda não funcionam na partida online: por enquanto valem só na mesa física.</p><div class="ltg">${Ts.map(tc).join('')}</div></details>`}
 function renderList(){
  if(!S.cur){$('#list').innerHTML='<div class="empty">Abra ou crie um deck em “Meus decks” para montar.</div>';$('#count').textContent='';return;}
  const L=filtered(); $('#count').textContent=`${L.length} cartas`;
- $('#list').innerHTML=L.length?L.map(cardHtml).join(''):'<div class="empty">Nenhuma carta com esses filtros.</div>';
+ $('#list').innerHTML=ltHtml()+(L.length?L.map(cardHtml).join(''):'<div class="empty">Nenhuma carta com esses filtros.</div>');{const dt=$('#list .ltsec');if(dt)dt.ontoggle=()=>{S.ltClosed=!dt.open}}
 }
 function renderDeck(){
  const P=$('#deckp'); const d=S.cur;
@@ -213,7 +227,7 @@ function bind(){
  $('#fIn').onchange=e=>{S.f.inDeck=e.target.checked;renderList();};
  $('#fReb').onchange=e=>{S.f.reb=e.target.checked;renderList();};
  // cartas: clique adiciona, botões +/−, clique direito remove
- $('#list').addEventListener('click',e=>{const card=e.target.closest('[data-card]');if(!card||!S.cur)return;if(e.target.closest('[data-kw]')&&matchMedia('(hover:none)').matches)return;
+ $('#list').addEventListener('click',e=>{{const pl=e.target.closest('[data-pickleader]'),pt=e.target.closest('[data-pickterr]');if((pl||pt)&&S.cur){if(e.target.closest('[data-kw]')&&matchMedia('(hover:none)').matches)return;if(pl)S.cur.leader=S.cur.leader===pl.dataset.pickleader?'':pl.dataset.pickleader;else S.cur.terr=S.cur.terr===pt.dataset.pickterr?'':pt.dataset.pickterr;touch();renderList();return}if(e.target.closest('.ltsec'))return}const card=e.target.closest('[data-card]');if(!card||!S.cur)return;if(e.target.closest('[data-kw]')&&matchMedia('(hover:none)').matches)return;
   const n=card.dataset.card, b=e.target.closest('button[data-q]'); setQty(n,(S.cur.cards[n]||0)+(b?+b.dataset.q:1));});
  $('#list').addEventListener('contextmenu',e=>{const card=e.target.closest('[data-card]');if(!card||!S.cur)return;e.preventDefault();setQty(card.dataset.card,(S.cur.cards[card.dataset.card]||0)-1);});
  $('#list').addEventListener('keydown',e=>{const card=e.target.closest('.card');if(!card||!S.cur)return;const n=card.dataset.card;
