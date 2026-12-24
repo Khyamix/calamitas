@@ -264,6 +264,7 @@ function combat(a,t,opts={}){reveal(a);
  if(va&&dT>0&&isUnit(t)&&alive(t)){t.tD-=va;log(`Veneno: ${t.name} recebe -0/-${va}.`)}
  if(vt&&dA>0&&isUnit(a)&&alive(a)){a.tD-=vt;log(`Veneno: ${a.name} recebe -0/-${vt}.`)}
  if(dT>0)waspCall(a);if(dA>0)waspCall(t);
+ if(dT>0&&a.mods.some(m=>m.name==='Língua Elástica')&&alive(t)&&isUnit(t)&&!t.isLeader&&t.loc==='board'&&a.loc==='board'){const dr=Math.sign(a.r-t.r),dc=Math.sign(a.col-t.col);const m=(dr&&!dc)||(!dr&&dc)?{r:t.r+dr,c:t.col+dc}:null;if(m&&cell(m.r,m.c)===null){removeFrom(t);placeOnBoard(t,m.r,m.c);log(`Língua Elástica: ${t.name} é puxada 1 casa.`)}}
  if(a.name==='Lula-Vampira do Abismo'&&dT>0&&alive(t))addWhisper(t,1,a.owner);if(t.name==='Lula-Vampira do Abismo'&&dA>0&&alive(a))addWhisper(a,1,t.owner);
  const killed=t.dmg>=dfn(t)&&!hasK(t,'frenetico');
  if(a.name==='Peixe-Faca Faiscante'){const s=orthAdjUnits(t,t.owner)[0];if(s){dealDamage(a,s,1);log(`Faísca: 1 de dano em ${s.name}.`)}}
@@ -325,6 +326,7 @@ function energyCard(p,u,disc){const P=G.p[p];if(P.energyPlayed||G.turn!==p||u.c.
  P.energy.push({name:u.name,gen,tapped:gen>=2,agua:u.kw.agua});P.energyPlayed=true;log(`${P.name} joga o Recurso ${u.name}.`);
  if(anyDoc('Parasitas Escondidos')&&hasDoc(1-p,'Parasitas Escondidos'))healPlayer(1-p,1);
  if(u.name==='Pedreira de Coral')tutor(p,c=>c.t==='Construção','uma construção');
+ if(u.name==='Correntes Térmicas'){const fl=units(p).filter(x=>x.loc==='board'&&hasK(x,'voar')&&ORTH.some(([dr,dc])=>cell(x.r+dr,x.col+dc)===null));if(fl.length){const pick=x=>{if(!x)return;const cs=ORTH.map(([dr,dc])=>({r:x.r+dr,c:x.col+dc})).filter(m=>cell(m.r,m.c)===null);const go=m=>{if(!m||!alive(x))return;removeFrom(x);placeOnBoard(x,m.r,m.c);log(`Correntes Térmicas: ${x.name} plana para outra casa.`)};if(cs.length>1&&typeof window!=='undefined'&&window.__calCell)window.__calCell(p,cs,go,`Correntes Térmicas: para onde ${x.name} se move?`);else go(cs[0])};if(fl.length>1&&typeof window!=='undefined'&&window.__calChoose){const lb=fl.map((x,i)=>`${x.name} #${i+1}`);window.__calChoose(p,'Correntes Térmicas: qual unidade com Voar se move 1 casa?',[...lb,'Nenhuma'],c=>pick(fl[lb.indexOf(c)]))}else pick(fl[0])}}
  if(u.name==='Colmeia de Mel'){const cl=u.c.cl||'Formicus';const x=token('Larva ('+cl+')',p,1,1,{nat:'Insetos',cl,cat:'Ficha'});x.fresh=true;if(toBase(p,x))log(`${P.name}: Colmeia de Mel cria 1 ficha Larva na base.`)}
  if(u.name==='Gruta Úmida'){if(typeof window!=='undefined'&&window.__calReorder&&P.deck.length>1)window.__calReorder(p,2,'Gruta Úmida');else log(`${P.name}: Gruta Úmida olha o topo do deck.`)}
  if(u.name==='Corrente Fria'){draw(P);queueDiscard(p,1,'Corrente Fria')}
@@ -349,7 +351,7 @@ function wipe(f){for(const u of[...boardCards(),...G.p[0].base,...G.p[1].base])i
 function bounce(t){removeFrom(t);const n=mk(t.name,t.owner);n.loc='hand';G.p[t.owner].hand.push(n);log(`${t.name} volta para a mão.`);aquilonDraw(t)}
 function aquilonDraw(t){const L=leaderOf(t.owner);const P=G.p[t.owner];if(L&&L.name==='Aquilon, Decano do Conselho'&&isUnit(t)&&t.c.nat==='Aves'&&P.aqT!==G.turnNo){P.aqT=G.turnNo;draw(P);log('Aquilon: compra 1 carta.')}}
 const MODS={'Garra de Aço':{a:1,kw:{cerco:1}},'Essas Botas!':{a:2,kw:{atropelar:true}},'Exoesqueleto Reforçado':{d:1},'Escamas de Pedra':{d:1,cond:u=>u.c.nat==='Répteis'},'Asas Majestosas':{kw:{voar:true},draw:1},
- 'Garras de Metal Afiadas':{a:2},'Lança Hakzam':{a:3,d:2},'Escudo de Plasma':{d:1},'Roupa de Batalha':{a:2,d:2,cond:u=>u.c.cl==='Humanos'},
+ 'Garras de Metal Afiadas':{a:1,kw:{mergulho:1}},'Lança Hakzam':{a:3,d:2},'Escudo de Plasma':{d:1},'Roupa de Batalha':{a:2,d:2,cond:u=>u.c.cl==='Humanos'},
  'Rifle de Precisão HkXTZ':{a:1,d:-1,kw:{sniper:true}},'Mutação Degenerativa':{a:-1,d:-1},'Ferrão Implantado':{kw:{veneno:1},cond:x=>x.c.nat==='Insetos'},'Glândula de Seda':{kw:{guarda:1},cond:x=>x.c.nat==='Aracnídeos'},'Pele Tóxica':{kw:{veneno:1},cond:x=>x.c.nat==='Anfíbios'},'Língua Elástica':{kw:{alcance:1}},'Barbatanas Serrilhadas':{a:1,kw:{sangue:true},cond:x=>x.c.nat==='Peixes'},'Escamas Blindadas':{kw:{escudo:1},cond:x=>x.c.nat==='Peixes'},'Rifle de Longo Alcance':{a:1,kw:{longo:true}},'Implante de Velocidade':{kw:{antecip:true}},'Asas Mecânicas':{kw:{voar:true}},
  'Impulso de Força':{a:2},'Impulso de Defesa':{d:2},'Impulso de Velocidade':{kw:{inic:true,antecip:true}},'Pernas Robustas':{kw:{atropelar:true}},'Membros Elásticos':{kw:{alcance:1}},'Megamutação':{a:2,d:2},
  'Adaga Envenenada':{kw:{veneno:1}},'Concha Implantada':{d:0,kw:{escudo:1},cond:u=>u.c.nat==='Moluscos'},'Coroa de Tentáculos':{kw:{multi:true}},'Armadura de Concha':{d:1},'Pulmão Adaptado':{a:1,d:1},'Presas Afiadas':{a:1,d:1,cond:u=>u.c.nat==='Mamíferos'},'Presas Peçonhentas':{kw:{veneno:2}}};
@@ -358,7 +360,7 @@ const FX={
  'Arrastão':{t:'row',play:(p,u,t)=>{for(const x of boardCards(1-p).filter(x=>x.r===t.row&&isUnit(x)))dealDamage(u,x,1)}},
  'Descarga Elétrica':{t:'enemyUnit',play:(p,u,t)=>{dealDamage(null,t,3);if(units(p).some(x=>x.c.cl==='Gymnotus'))for(const x of orthAdjUnits(t,1-p))dealDamage(null,x,1)}},
  'Isca de Sangue':{t:'enemyUnit',play:(p,u,t)=>{dealDamage(null,t,1);for(const x of units(p))if(hasSangue(x))x.tA+=1}},
- 'Chuva de Monção':{play:(p)=>{G.p[p].aguaTurn=true;draw(G.p[p])}},
+ 'Cheia do Rio':{play:(p)=>{G.p[p].aguaTurn=true;draw(G.p[p])}},
  'Redemoinho':{t:'bounce',f:x=>totalCost(x.c)<=2,play:(p,u,t)=>bounce(t)},
  'Carga de Pinças':{play:p=>{for(const x of units(p))if(x.c.nat==='Crustáceos')x.tA+=2}},
  'Muda Coletiva':{play:p=>{for(const x of units(p))if(x.c.nat==='Crustáceos'){x.dmg=0;x.cnt++;x.attacked=true}}},
@@ -389,7 +391,7 @@ const FX={
  'Canção Hipnotizante':{play:p=>queueDiscard(1-p,1,'Canção Hipnotizante')},
  'Frustrar Planos':{play:p=>{for(const q of[0,1]){const n=G.p[q].hand.length;discardCards(q,G.p[q].hand.slice());drawN(q,n);log(`Frustrar Planos: ${G.p[q].name} descarta ${n} e compra ${n}.`)}}},
  'Coaxar da Chuva':{play:p=>{const t=inPlay(p).some(x=>/templo/i.test(x.name));drawN(p,t?3:2)}},
- 'Tempestade':{play:p=>{for(const x of[...boardCards()].filter(x=>isUnit(x)&&hasK(x,'voar')))dealDamage(null,x,6)}},
+ 'Tempestade de Raios':{play:p=>{for(const x of[...boardCards()].filter(x=>isUnit(x)&&hasK(x,'voar')))dealDamage(null,x,6)}},
  'Monções':{play:p=>drawN(p,3)},
  'Inundação Prolongada':{play:p=>{const P=G.p[1-p];for(let i=0;i<5&&P.deck.length;i++)P.grave.push(P.deck.pop());log(`${P.name} descarta 5 cartas do topo do deck.`)}},
  'Sussurro na Mente':{t:'enemyUnit',f:(x)=>canWhisper(x),play:(p,u,t)=>addWhisper(t,2,p)},
@@ -487,7 +489,7 @@ const AB={
  'Vidente':{label:'1R, Ativar: olhe a mão do adversário e escolha 1 para ele descartar',tap:1,R:1,use:u=>queueOppPick(u.owner,'Vidente')},
  'Templo da Inspiração':{label:'Ativar: unidade sua ganha +2/+0',tap:1,t:'ownUnit',use:(u,t)=>t.buffs.push({a:2,exp:G.turnNo+1})},
  'Sépia Hipnótica':{label:'Ativar: Sussurro 1 numa unidade inimiga',tap:1,t:'enemyUnit',f:(u,x)=>canWhisper(x),use:(u,t)=>addWhisper(t,1,u.owner)},
- 'Náutilo Ancião':{label:'Ativar: compre 1 carta',tap:1,use:u=>draw(G.p[u.owner])},
+ 'Náutilo Ancião':{label:'Ativar: olhe as 2 primeiras cartas do seu deck; 1 vai para a mão e a outra para o fundo',tap:1,use:u=>{const P=G.p[u.owner];const top=P.deck.slice(-2).reverse();if(!top.length){log('Náutilo Ancião: deck vazio.');return}const go=n=>{const i=P.deck.lastIndexOf(n);if(i<0)return;P.deck.splice(i,1);const x=mk(n,u.owner);x.loc='hand';P.hand.push(x);const rest=top.filter((m,k)=>k!==top.indexOf(n));for(const r of rest){const j=P.deck.lastIndexOf(r);if(j>=0){P.deck.splice(j,1);P.deck.unshift(r)}}log(`Náutilo Ancião: ${P.name} fica com 1 carta e põe ${rest.length} no fundo do deck.`)};if(top.length>1&&typeof window!=='undefined'&&window.__calPickName)window.__calPickName(u.owner,'Náutilo Ancião: qual carta vai para a mão? (a outra vai para o fundo)',top,go);else go(top[0])}},
  'Infiltradores Suicidas':{label:'Sacrifique: destrua uma construção',sac:1,t:'enemyAny',f:(u,x)=>x.c.t==='Construção',use:(u,t)=>destroy(t,null)},
  'Lambaridis':{label:'Sacrifique: gere 1 energia',sac:1,use:u=>{G.p[u.owner].pool++}},
  'Pulgão':{label:'Sacrifique: gere 1 energia',sac:1,use:u=>{G.p[u.owner].pool++}},
