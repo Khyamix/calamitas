@@ -341,6 +341,8 @@ function autoEffect(t,ev){const ef=efeito(t);const low=ef.toLowerCase();const ou
   const go=x=>{if(!x||!alive(x)||!alive(u))return;x.tA+=2;log(`Mergulho do Falcão! ${x.name} mergulha sobre ${u.name} (+2/+0).`);combat(x,u);x.tA-=2;checkDeaths();checkWin()};
   if(av.length===1)go(av[0]);else{const lbl=av.map(x=>`${x.name} (${locTxt(x)})`);window.__calChoose(t.owner,'Mergulho do Falcão: qual unidade ataca?',lbl,c=>go(av[lbl.indexOf(c)]))}return out}
  if(t.name==='Torreta Oculta'&&u&&alive(u)){const d=dealDamage(null,u,2);u.noMoveUntil=1e9;spawnTurret(t.owner,{loc:'board',r:u.r,col:u.col});done.push(`${d} de dano em ${u.name}, que não pode mais se mover; Torreta criada ao lado`);checkDeaths();checkWin();log(`Automático: ${done.join('; ')}.`);return out}
+ if(t.name==='Contramedida'&&ev.kind==='play'){draw(G.p[t.owner]);log('Contramedida: compra 1 carta.')}
+ if((t.name==='Bolha Recuperativa'||t.name==='Carapaça Endurecida')&&ev.kind==='attack'&&ev.t&&ev.t.uid!==undefined){const tg=findU(ev.t.uid);if(tg&&tg.owner===t.owner){const n=t.name==='Bolha Recuperativa'?2:(tg.c.nat==='Crustáceos'?4:3);tg.prevent=(tg.prevent||0)+n;if(t.name==='Bolha Recuperativa'){const h0=tg.dmg;tg.dmg=Math.max(0,tg.dmg-2);log(`Bolha Recuperativa: ${tg.name} previne 2 e recupera ${h0-tg.dmg}.`)}else log(`Carapaça Endurecida: ${tg.name} previne ${n} de dano.`)}return out}
  if(/o ataque é cancelado|cancele essa carta|cancele o ataque|cancele-a/.test(low)&&(ev.kind==='attack'||ev.kind==='play')){out.cancel=true;done.push(ev.kind==='attack'?'ataque cancelado':'carta cancelada');
   if(ev.kind==='play'&&u&&(u.loc==='board'||u.loc==='base')&&u.owner!==t.owner){removeFrom(u);if(/cemit[ée]rio/.test(low)){u.loc='grave';G.p[u.owner].grave.push(u.name);done.push(`${u.name} vai para o cemitério`)}else{const n=mk(u.name,u.owner);n.loc='hand';G.p[u.owner].hand.push(n);done.push(`${u.name} volta para a mão`)}}}
  if(/devolva-a à sua mão/.test(low)&&ev.kind==='attack'&&ev.t&&ev.t.uid!==undefined){const tg=findU(ev.t.uid);if(tg&&tg.owner===t.owner&&alive(tg)){bounce(tg);out.cancel=true;done.push(`${tg.name} volta para a mão; ataque cancelado`)}}
@@ -352,7 +354,8 @@ function autoEffect(t,ev){const ef=efeito(t);const low=ef.toLowerCase();const ou
   if(/vire essa unidade/.test(low)){u.tapped=true;done.push(`${u.name} virada`)}
   if(/devolva-a à mão/.test(low)){bounce(u);done.push('volta para a mão')}
   else if(/destrua essa unidade/.test(low)&&/n[ãa]o her[óo]i/.test(low)&&/her[óo]i/i.test(u.c.cat||'')){log(`${t.name}: ${u.name} é Herói e não é destruída.`)}
-  else if(/destrua essa unidade/.test(low)||(/destrua-a se não for herói/.test(low)&&!u.c.cat.includes('Herói'))){destroy(u,null);done.push(`${u.name} destruída`)}
+  else if(/destrua-a se não for herói/.test(low)&&!(!u.c.cat.includes('Herói')&&(!/custo total (\d) ou menos/.test(low)||totalCost(u.c)<=+low.match(/custo total (\d) ou menos/)[1]))){done.push(`${u.name} resiste (Herói ou custo alto demais)`)}
+  else if(/destrua essa unidade/.test(low)||(/destrua-a se não for herói/.test(low)&&!u.c.cat.includes('Herói')&&(!/custo total (\d) ou menos/.test(low)||totalCost(u.c)<=+low.match(/custo total (\d) ou menos/)[1]))){destroy(u,null);done.push(`${u.name} destruída`)}
   if(alive(u)&&ev.from&&/volta para a casa de onde (?:saiu|veio)/.test(low)&&!(/se ela sobreviver/.test(low)&&u.dmg>=dfn(u))&&!G.board[ev.from.r][ev.from.c]){G.board[u.r][u.col]=null;placeOnBoard(u,ev.from.r,ev.from.c);done.push(`${u.name} volta para a casa de onde saiu`)}}
  checkDeaths();checkWin();
  log(done.length?`Automático: ${done.join('; ')}. Confiram se falta alguma parte do efeito.`:'Efeito manual: apliquem com as ferramentas.');return out}
