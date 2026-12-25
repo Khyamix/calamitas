@@ -441,7 +441,7 @@ function onEnter(p,u){if(u.name==='Ninho Avançado'){const P=G.p[p];const av=P.h
  if(u.name==='Especialista Adaptativo'){const nats=['Humanos','Mutantes','Mamíferos','Répteis','Insetos','Aves','Aracnídeos','Anfíbios','Peixes','Moluscos','Crustáceos'];const opn=(G.p[1-p].deckNat)||nats.find(n=>inPlay(1-p).some(x=>x.c.nat===n))||nats[0];const go=n=>{u.adaptNat=n;log(`Especialista Adaptativo escolhe ${n}: Escudo 3 contra essa nação.`)};if(typeof window!=='undefined'&&window.__calChoose)window.__calChoose(p,'Especialista Adaptativo: escolha uma nação',[opn,...nats.filter(n=>n!==opn)],go);else go(opn)}
  if(u.name==='Choco Gigante')queueOppPick(p,'Choco Gigante');if(u.name==='Beija-Flor Mensageiro'){draw(G.p[p]);log('Beija-Flor Mensageiro: compra 1 carta.')}
  if(isUnit(u)&&u.c.nat==='Aves'&&hasDoc(p,'Canto da Revoada')){const P=G.p[p];if(P.avesT!==G.turnNo){P.avesT=G.turnNo;P.avesN=0}P.avesN++;if(P.avesN===2){draw(P);log('Canto da Revoada: compra 1 carta.')}}
- if(u.name==='Batedor Desertor'){const o=G.p[1-p];const top=o.deck[o.deck.length-1];log(`${G.p[p].name}: Batedor Desertor olha a carta do topo do deck de ${o.name}.`);if(top&&typeof window!=='undefined'&&window.__calShow)window.__calShow(p,'Topo do deck do adversário',[top])}
+
  if(u.kw.eclosao)spawnLarvae(p,u.kw.eclosao,u.c.cl);if(u.name==='Barreira de Energia'&&u.loc==='board'){const x=token('Campo de Energia',p,0,2,{t:'Construção',cl:'',cat:'Ficha',h:'Barreira. Não vai para o cemitério.',nat:'Humanos'});const cs=placementCells(p,x).filter(c=>Math.abs(c.r-u.r)+Math.abs(c.c-u.col)===1);if(cs.length>1&&typeof window!=='undefined'&&window.__calPlace){window.__calPlace(p,x,cs,u)}else if(cs.length){placeOnBoard(x,cs[0].r,cs[0].c);x.fresh=true;log(`${G.p[p].name} cria um Campo de Energia 0/2 ao lado da Barreira.`)}else{UID--;log('Barreira de Energia: sem casa vazia adjacente para o Campo de Energia.')}}if(u.name==='Kraken, Soberano dos Oito')addMadness(1-p,2);if(u.name==='Arauto da Octarquia')addMadness(1-p,1);
  if(hasDoc(1-p,'Informante Infiltrado')&&(isUnit(u)||u.c.t==='Construção'))hurtPlayer(p,1,null);
  if(isUnit(u))G.p[p].playedUnit=true}
@@ -467,9 +467,10 @@ const AB={
  'Grito Estridente':{label:'Ativar: alvo recebe -1/-2 no turno',tap:1,board:1,t:'enemyUnit',use:(u,t)=>{t.tA-=1;t.tD-=2}},
  'Ladrão Esguio':{label:'Ativar: compre 1 e descarte 1',tap:1,use:u=>{draw(G.p[u.owner]);queueDiscard(u.owner,1,'Ladrão Esguio')}},
  'Contrabandista':{label:'Ativar: descarte 1 e compre 1',tap:1,cond:u=>G.p[u.owner].hand.length>0,use:u=>queueDiscard(u.owner,1,'Contrabandista',{after:{draw:1}})},
- 'Drone de Investigação':{label:'Ativar: olhe a carta do topo do deck do adversário',tap:1,use:u=>queuePeek(u.owner,'Drone de Investigação',1,'opp',[])},
+ 'Drone de Investigação':{label:'Ativar: olhe a carta do topo do seu deck (pode ir para o fundo)',tap:1,use:u=>queuePeek(u.owner,'Drone de Investigação',1,'own',['bottom'])},
+ 'Batedor Desertor':{label:'1D, Ativar: olhe o topo do deck do adversário; se for unidade, compre 1',tap:1,D:1,use:u=>{const p=u.owner,o=G.p[1-p];const top=o.deck[o.deck.length-1];if(!top){log('Batedor Desertor: o deck do adversário está vazio.');return}const un=CARDS[top]&&CARDS[top].t==='Unidade';log(`Batedor Desertor: o topo do deck de ${o.name} é ${top}${un?'; uma unidade, '+G.p[p].name+' compra 1 carta':''}.`);if(un)draw(G.p[p]);if(typeof window!=='undefined'&&window.__calShow)window.__calShow(p,'Batedor Desertor: topo do deck do adversário',[top])}},
  'Coruja Vigia':{label:'Ativar: olhe o topo do deck do adversário (pode ir para o fundo)',tap:1,use:u=>queuePeek(u.owner,'Coruja Vigia',1,'opp',['bottom'])},
- 'Vigia Noturno':{label:'1R, Ativar: olhe a mão do adversário e mande 1 carta para o fundo do deck dele',tap:1,R:1,use:u=>queueOppPick(u.owner,'Vigia Noturno',true)},
+ 'Vigia Noturno':{label:'1D;1R, Ativar: o adversário escolhe 1 carta da mão dele para ir ao fundo do deck',tap:1,D:1,R:1,use:u=>queueDiscard(1-u.owner,1,'Vigia Noturno',{bottom:true})},
  'Patrulheiros do Bosque':{label:'Ativar: olhe o topo do seu deck (pode ir para o fundo)',tap:1,use:u=>queuePeek(u.owner,'Patrulheiros do Bosque',1,'own',['bottom'])},
  'Prole Abençoada':{label:'1R, Sacrifique: busque uma unidade Anfíbios',R:1,sac:1,use:u=>tutor(u.owner,c=>c.nat==='Anfíbios'&&c.t==='Unidade','uma unidade Anfíbios')},
  'Diatus':{label:'1R, Ativar: Parasitar 2',tap:1,R:1,board:1,t:'enemyUnit',f:(u,x)=>!/herói|líder/i.test(x.c.cat||''),use:(u,t)=>{t.eggs+=2;log(`${t.name} recebe 2 ovos.`)}},
@@ -528,8 +529,7 @@ Object.assign(AB,{
  'Altar de Sacrifício':{label:'Sacrifique 1 unidade sua: ganhe vida igual à Defesa dela',t:'ownUnit',f:(u,x)=>!x.isLeader,use:(u,t)=>{const n=dfn(t);destroy(t,null);healPlayer(u.owner,n)}},
  'Cultivo de Fungos':{label:'Remova 1 marcador de fungo: uma unidade ganha +1/+1 até o fim do turno',cond:u=>(u.fungus||0)>0,t:'anyUnit',use:(u,t)=>{u.fungus--;t.tA++;t.tD++}},
  'Cemitério de Batalha':{label:'Remova 1 marcador: gere 1 energia',cond:u=>(u.marks||0)>0,use:u=>{u.marks--;G.p[u.owner].pool++}},
- 'Satélite Espião':{label:'1R, Ativar: olhe a mão do adversário',tap:1,R:1,use:u=>revealOppHand(u.owner,'Satélite Espião')},
- 'Ostra Perlífera':{label:'Ativar: gere 1 energia',tap:1,use:u=>{G.p[u.owner].pool++}},
+  'Ostra Perlífera':{label:'Ativar: gere 1 energia',tap:1,use:u=>{G.p[u.owner].pool++}},
  'Criadouro':{label:'Ativar: crie 1 Alevino 1/1 na base',tap:1,use:u=>{const x=token('Alevino (ficha)',u.owner,1,1,{nat:'Peixes',cl:'',cat:'Ficha'});x.fresh=true;x.inT=G.turnNo;toBase(u.owner,x)}},
 });
 const PREVAB={};function abOf(u){const a=AB[u.name];if(a)return a;const n=u.kw&&u.kw.prevenir;if(!n)return null;return PREVAB[n]||(PREVAB[n]={label:`Prevenir ${n}: previna os próximos ${n} de dano numa unidade sua neste turno (Reação)`,tap:1,react:1,t:'ownUnit',use:(u,t)=>{t.prevent=(t.prevent||0)+n;log(`${t.name} vai prevenir ${n} de dano neste turno.`)}})}
