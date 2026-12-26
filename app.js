@@ -104,7 +104,7 @@ function filtered(){
 }
 /* ---------- artes: art/<arquivo>.jpg, listadas em art/index.json ---------- */
 const artSlug0=n=>String(n).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
-let REVN=null;function oldNames(n){if(!REVN){if(!D)return[];REVN={};try{for(const[o,nw]of Object.entries((D&&D.renames)||{}))(REVN[nw]=REVN[nw]||[]).push(o)}catch(e){}}return REVN[n]||[]}
+let REVN=null;function oldNames(n){if(D&&(D.noArtFallback||[]).includes(n))return[];if(!REVN){if(!D)return[];REVN={};try{for(const[o,nw]of Object.entries((D&&D.renames)||{}))(REVN[nw]=REVN[nw]||[]).push(o)}catch(e){}}return REVN[n]||[]}
 const artSlug=n=>{const s=artSlug0(n);if(typeof ART==='undefined'||ART.has(s))return s;for(const o of oldNames(n)){const s2=artSlug0(o);if(ART.has(s2))return s2}return s};
 let ART=new Set();
 fetch('art/index.json',{cache:'no-cache'}).then(r=>r.ok?r.json():[]).then(a=>{ART=new Set(a||[]);if(ART.size){try{renderList()}catch(e){}dispatchEvent(new Event('calamitas-art'))}}).catch(()=>{});
