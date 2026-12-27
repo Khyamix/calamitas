@@ -236,7 +236,6 @@ function rawCanAttack(a,t){if(G.over||G.turn!==a.owner)return false;if(t&&t.trap
  if(a.attacked||a.tapped||(a.kw.barreira&&!(a.held&&a.held.length&&a.name==='Casamata'))||atk(a)<=0||a.noAttackUntil>=G.turnNo)return false;
  if(isSick(a))return false;
  if(G.pending&&G.pending.inv!==undefined)return false;
- if(a.invT===G.turnNo&&t&&(t.player!==undefined||t.loc==='base'))return false;
  if(a.c.t==='Construção'&&a.loc!=='board')return false;
  const opp=1-a.owner;
  if(t.player!==undefined)return t.player===opp&&!G.p[opp].leader&&((a.loc==='board'&&a.r===rearRow(opp))||onTunnel(a)||(hasK(a,'sniper')&&a.loc==='board'));
