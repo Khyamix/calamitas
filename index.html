@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Calamitas Online v0.6.19</title>
+<title>Calamitas Online v0.6.20</title>
 <link rel="icon" href="data:,">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Barlow+Semi+Condensed:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
 <style>
@@ -292,9 +292,37 @@ body.bigb .sq .kwi i{font-size:14px;width:20px;height:20px;line-height:20px}
 .kwi i.landed{background:#7a5a2a!important;opacity:.95}
 .kwi i.landed svg{opacity:.55}
 .kwi i .ldx{font-size:9px;color:#ffd27a;margin-left:-3px}
+
+/* ===== v0.6.20: moldura por nação ===== */
+.bc.fr{border:2px solid color-mix(in srgb,var(--ec) 70%,#000);background:linear-gradient(170deg,color-mix(in srgb,var(--nc) 28%,#fbf8f1),color-mix(in srgb,var(--nc) 12%,#f4efe2))}
+.bc.fr::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:4;box-shadow:inset 0 0 0 1px rgba(255,255,255,.35),inset 0 0 0 2px rgba(0,0,0,.28)}
+.bc.fr .fs{background-color:var(--fsb);background-image:var(--tex),linear-gradient(90deg,rgba(255,255,255,.10),rgba(0,0,0,.25));border-right:2px solid color-mix(in srgb,var(--ec) 75%,#000)}
+.bc.fr .fn{background-color:var(--fnb);background-image:var(--tex),linear-gradient(180deg,rgba(255,255,255,.14),rgba(0,0,0,.2));border-bottom:2px solid var(--ec);text-shadow:0 1px 1px rgba(0,0,0,.6)}
+.bc.fr .fty{border-top:1px solid rgba(0,0,0,.35);border-bottom:1px solid rgba(0,0,0,.35)}
+.bc.fr .ftx{border:1px solid color-mix(in srgb,var(--ec) 55%,#000);box-shadow:inset 0 0 6px color-mix(in srgb,var(--nc) 25%,transparent)}
+.bc.fr.fp .ftx{display:block;font-size:9.5px;line-height:1.15;-webkit-line-clamp:unset;flex:0 0 auto;height:34%;max-height:34%;overflow:hidden}
+.bc.fr.fz{height:430px;min-height:0}
+.bc.fr.fz .ftx{flex:1 1 0;min-height:0;overflow:hidden}
+.bc.fr.fz .fa{flex:0 0 auto;height:40%}
+.bc.fr.sq{border-color:color-mix(in srgb,var(--ec) 80%,#000)}
+.bc.fr.ftcut .ftx::after{content:"…";position:absolute;right:6px;bottom:4px}
+/* texturas por nação (faixa lateral e barra do nome) */
+.bc.fr{--tex:none}
+.bc.fr[data-nat=peixes]{--tex:radial-gradient(circle at 50% 0,transparent 5px,rgba(255,255,255,.13) 6px,transparent 7px) 0 0/12px 8px}
+.bc.fr[data-nat=repteis]{--tex:linear-gradient(45deg,rgba(0,0,0,.18) 25%,transparent 25% 75%,rgba(0,0,0,.18) 75%) 0 0/9px 9px,linear-gradient(45deg,rgba(0,0,0,.18) 25%,transparent 25% 75%,rgba(0,0,0,.18) 75%) 4.5px 4.5px/9px 9px}
+.bc.fr[data-nat=crustaceos]{--tex:repeating-linear-gradient(180deg,rgba(255,255,255,.12) 0 2px,transparent 2px 9px,rgba(0,0,0,.18) 9px 10px)}
+.bc.fr[data-nat=mamiferos]{--tex:repeating-linear-gradient(60deg,rgba(255,255,255,.09) 0 1px,transparent 1px 4px)}
+.bc.fr[data-nat=insetos]{--tex:radial-gradient(circle,rgba(0,0,0,.22) 1.6px,transparent 2px) 0 0/7px 6px,radial-gradient(circle,rgba(0,0,0,.22) 1.6px,transparent 2px) 3.5px 3px/7px 6px}
+.bc.fr[data-nat=aves]{--tex:linear-gradient(135deg,rgba(255,255,255,.14) 25%,transparent 25%) 0 0/10px 10px,linear-gradient(225deg,rgba(255,255,255,.14) 25%,transparent 25%) 0 0/10px 10px}
+.bc.fr[data-nat=humanos]{--tex:radial-gradient(circle,rgba(255,255,255,.35) 1px,transparent 1.6px) 3px 3px/14px 14px,repeating-linear-gradient(90deg,rgba(0,0,0,.18) 0 1px,transparent 1px 14px)}
+.bc.fr[data-nat=mutantes]{--tex:repeating-linear-gradient(135deg,rgba(0,0,0,.24) 0 5px,transparent 5px 10px)}
+.bc.fr[data-nat=aracnideos]{--tex:repeating-radial-gradient(circle at 0 0,transparent 0 7px,rgba(255,255,255,.16) 7px 8px),repeating-conic-gradient(from 0deg at 0 0,rgba(255,255,255,.12) 0 1deg,transparent 1deg 15deg)}
+.bc.fr[data-nat=anfibios]{--tex:radial-gradient(circle at 30% 40%,rgba(0,0,0,.2) 2px,transparent 2.5px) 0 0/11px 13px,radial-gradient(circle at 70% 70%,rgba(255,255,255,.15) 1.5px,transparent 2px) 0 0/8px 9px}
+.bc.fr[data-nat=moluscos]{--tex:repeating-radial-gradient(circle at 50% 120%,transparent 0 4px,rgba(0,0,0,.15) 4px 5px)}
+.bc.fr[data-nat=rebelde],.bc.fr[data-nat=neutro]{--tex:repeating-linear-gradient(45deg,rgba(255,255,255,.07) 0 1px,transparent 1px 6px)}
 </style></head><body>
 <header>
- <h1>Calamitas <span>Online · v0.6.19</span></h1>
+ <h1>Calamitas <span>Online · v0.6.20</span></h1>
  <nav><a href="#decks" data-v="decks">Meus decks</a><a href="#montar" data-v="montar">Montar deck</a><a href="#partida" data-v="partida">Partida</a><a href="arte.html" title="Preparar artes das cartas para o GitHub">Artes</a></nav>
  <div id="sync"><i></i><span>Conectando…</span></div>
 </header>
@@ -332,10 +360,10 @@ body.bigb .sq .kwi i{font-size:14px;width:20px;height:20px;line-height:20px}
 <dialog id="dCode"><h3>Código do deck</h3><p class="small muted">Copie e mande para o seu irmão; ele importa em “Importar código”.</p><textarea id="codeTxt" readonly></textarea><div class="row" style="margin-top:8px"><button class="pri" id="codeCopy">Copiar</button><button id="codeX">Fechar</button></div></dialog>
 <dialog id="dAsk"><h3 id="askT"></h3><p id="askP"></p><div class="row"><button class="pri" id="askOk">Confirmar</button><button id="askX">Cancelar</button></div></dialog>
 <script>window.__dbReady=new Promise(r=>{addEventListener('calamitas-db-ready',()=>r(true),{once:true});setTimeout(()=>r(false),12000)});window.claude={use:async n=>{const ok=await window.__dbReady;return ok&&window.claude.__real?window.claude.use(n):null}};</script>
-<script type="module" src="firebase-shim.js?v=20261227b"></script>
-<script src="rules.js?v=20261227b"></script>
-<script src="icons.js?v=20261227b"></script>
-<script src="app.js?v=20261227b"></script>
-<script src="engine.js?v=20261227b"></script>
-<script src="battle.js?v=20261227b"></script>
+<script type="module" src="firebase-shim.js?v=20261227c"></script>
+<script src="rules.js?v=20261227c"></script>
+<script src="icons.js?v=20261227c"></script>
+<script src="app.js?v=20261227c"></script>
+<script src="engine.js?v=20261227c"></script>
+<script src="battle.js?v=20261227c"></script>
 </body></html>

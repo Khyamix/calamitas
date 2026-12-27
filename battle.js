@@ -176,7 +176,7 @@ function frameHTML(u,mode,o={}){const c=u.c,me=ME(),isU=(c.t==='Unidade'||c.t===
  const mk=S.mk?`<i class="g gm" title="Marcadores permanentes">${S.mk}</i>`:'';
  const md=u.mods&&u.mods.length?`<i class="md" title="${esc(u.mods.map(m=>m.name).join(', '))}">+${u.mods.length} mod</i>`:'';
  const eg=(u.under&&u.under.length?`<i class="eg und" data-under="${u.uid}" title="Cartas sob esta carta: ${esc(u.under.join(', '))}">▤ ${u.under.length}</i>`:'')+(u.eggs?`<i class="eg">ovos ${u.eggs}</i>`:'')+(u.whisper?`<i class="eg" style="background:#5b2d82;color:#fff" title="Sussurro: com 3, ataca o próprio dono">sussurro ${u.whisper}</i>`:'');
- const att=`data-uid="${u.uid}" style="--nc:${NATCOL[c.nat]||'#999'};--ec:${(R.ENCOL||{})[c.nat]||NATCOL[c.nat]||'#999'};--tc:${TYPECOL[c.t]||'#777'}"`;
+ const att=`data-uid="${u.uid}" data-nat="${(c.nat||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()}" style="--nc:${NATCOL[c.nat]||'#999'};--ec:${(R.ENCOL||{})[c.nat]||NATCOL[c.nat]||'#999'};--tc:${TYPECOL[c.t]||'#777'}"`;
  if(mode==='sq'){const k=u.cost||{};
   return`<div class="${cls.join(' ')}" ${att} title="${esc(c.n)}">${art}<span class="snm">${esc(c.n)}</span>
   <i class="g gc">${k.R||k.D||0}</i>${kwIcons(u)}${mk}${st?`<i class="g ga ${st.ac}">${st.a}</i><i class="g gd ${st.dc}">${st.d}</i>`:''}${zz}${S.act}${md}${eg}</div>`}
@@ -302,7 +302,7 @@ function trapMatches(t,ev){const g=gatilho(t);if(!g)return false;const o=t.owner
    if(/(invade |entra n)a sua retaguarda/.test(g)&&to.r===rear(o)&&!(from&&from.r===rear(o)))return true;
    if(/(invade |entra n)o seu campo/.test(g)&&mine.includes(to.r)&&!fromIn)return true}
   return false}
- if(ev.kind==='death'){if(ev.owner!==o)return false;const dm=g.match(/uma unidade (?:(\S+) )?sua é destruída/);if(!dm)return false;if(!dm[1])return true;const k=dm[1].toLowerCase();return(ev.nat||'').toLowerCase()===k||(ev.cl||'').toLowerCase()===k}
+ if(ev.kind==='death'){if(ev.owner!==o)return false;if(/pelo advers[áa]rio/.test(g)&&ev.by===o)return false;const dm=g.match(/uma unidade (?:(\S+) )?sua é destruída/);if(!dm)return false;if(!dm[1])return true;const k=dm[1].toLowerCase();return(ev.nat||'').toLowerCase()===k||(ev.cl||'').toLowerCase()===k}
  if(ev.kind==='play'){const u=findU(ev.unit);if(u&&u.owner===o)return false;
   if(/joga uma unidade no (tabuleiro|campo de batalha)/.test(g))return ev.ctype==='Unidade'&&ev.board;
   if(/joga uma unidade/.test(g))return ev.ctype==='Unidade';
@@ -328,6 +328,8 @@ function askTraps(evs,after){const asks=[];for(const t of (G.traps||[]))for(cons
 function autoEffect(t,ev){const ef=efeito(t);const low=ef.toLowerCase();const out={cancel:false};const u=findU(ev.a||ev.unit);const done=[];
  if(tokensFromText(t.owner,ef,{unit:u,cl:t.c.cl&&t.c.nat==='Insetos'?t.c.cl:'Formicus'}))done.push('fichas criadas');
  {const tg=ev.t&&ev.t.uid!==undefined?findU(ev.t.uid):null;
+ if(t.name==='Estigma da Alma'&&ev.kind==='death'){const n=ev.atk||0;if(n>0){hurtPlayer(1-t.owner,n,null);log(`Estigma da Alma: ${G.p[1-t.owner].name} sofre ${n} de dano (Ataque de ${ev.name}).`);checkDeaths()}else log(`Estigma da Alma: ${ev.name} tinha Ataque 0.`);return out}
+ if(t.name==='Armadilha Explosiva'&&u&&alive(u)){out.cancel=true;const n=G.p[t.owner].hand.length;const d=n?dealDamage(null,u,n):0;log(`Armadilha Explosiva: o dano é prevenido e ${u.name} recebe ${d} de dano (cartas na mão).`);checkDeaths();return out}
  if(t.name==='Olhar Amedrontador'&&u&&alive(u)){u.noAttackUntil=G.turnNo+1;u.buffs.push({a:-2,exp:G.turnNo+1});log(`Olhar Amedrontador: ${u.name} fica paralisada de medo (-2/-0, não ataca até o fim do próximo turno do dono).`);return out}
  if(t.name==='Bote da Armadeira'&&tg&&alive(tg)){tg.tKw.inic=true;tg.tKw.veneno=Math.max(kwN(tg,'veneno'),1);log(`Bote da Armadeira: ${tg.name} ganha Iniciativa e Veneno 1.`);return out}
  if(t.name==='Puxar para o Chão'&&u&&alive(u)){(u.kwNo=u.kwNo||[]).push({k:'voar',exp:G.turnNo+1});const d=dealDamage(null,u,1);log(`Puxar para o Chão: ${u.name} perde Voar e recebe ${d} de dano.`);checkDeaths();return out}
@@ -505,6 +507,7 @@ const RX={
  'Injeção de Adrenalina':async(u,me)=>{const t=await pickTarget(`${u.name}: qual unidade sua ganha Iniciativa?`,units(me).filter(alive),false);if(!t)return false;t.tKw.inic=true;log(`${u.name}: ${t.name} ganha Iniciativa.`);return true},
  'Granada de Luz':async(u,me)=>{const t=await pickTarget(`${u.name}: qual unidade não pode atacar neste turno?`,tgt(me,allU()),false);if(!t)return false;t.noAttackUntil=G.turnNo;if(G.turn===t.owner)t.attacked=true;log(`${u.name}: ${t.name} não pode atacar neste turno.`);return true},
  'Aumentar Tamanho':async(u,me)=>{const t=await pickTarget(`${u.name}: qual unidade ganha Atropelar?`,tgt(me,allU()),false);if(!t)return false;t.tKw.atropelar=true;log(`${u.name}: ${t.name} ganha Atropelar até o fim do turno.`);return true},
+ 'Pele Cromática':async(u,me)=>{const t=await pickTarget(`${u.name}: qual unidade Moluscos sua?`,tgt(me,units(me).filter(x=>alive(x)&&x.c.nat==='Moluscos')),false);if(!t)return false;(t.kwT=t.kwT||[]).push({k:'camuflagem',exp:G.turnNo+1});t.buffs.push({d:2,exp:G.turnNo+1});log(`${u.name}: ${t.name} ganha Camuflagem e +0/+2 até o fim da rodada.`);return true},
  'Mitose Acelerada':async(u,me)=>{const t=await pickTarget(`${u.name}: qual unidade Mutantes se cura?`,tgt(me,allU().filter(x=>x.c.nat==='Mutantes'&&x.dmg>0)),false);if(!t)return false;healUnit(t,t.dmg);log(`${u.name}: ${t.name} remove todo o dano.`);return true},
  'Explosão Radioativa':async(u,me)=>{const xs=units(me).filter(x=>x.c.nat==='Mutantes');for(const x of xs)x.tA+=2;log(`${u.name}: ${xs.length} unidade(s) Mutantes ganham +2/+0.`);return true},
  'Corroer':async(u,me)=>{const xs=tgt(me,allU().filter(x=>x.mods.length));if(!xs.length){log(`${u.name}: nenhuma Modificação em jogo.`);return true}const t=await pickTarget(`${u.name}: em qual unidade está a Modificação?`,xs,false);if(!t)return false;let i=t.mods.length-1;if(t.mods.length>1){const nm=await askOpt(`${u.name}: qual Modificação destruir?`,t.mods.map(m=>m.name));i=t.mods.findIndex(m=>m.name===nm)}const m=t.mods.splice(i,1)[0];G.p[t.owner].grave.push(m.name);log(`${u.name}: ${m.name} é destruída.`);checkDeaths();return true},
@@ -595,13 +598,15 @@ async function activateEnergy(ix){const me=ME();const P=G.p[me];const en=P.energ
  const h=c.h||'';let i=h.search(/Ativar[:,]/);const alt=i<0;if(alt)i=h.search(/vire esta carta:/);if(i<0)return;const pre=alt?'':h.slice(Math.max(0,h.lastIndexOf('.',i-1)+1),i);const R=+((pre.match(/(\d)R/)||[])[1]||0);
  const txt=h.slice(i).replace(/^(Ativar[:,]|vire esta carta:)\s*/,'').split(/(?<=\.)\s/)[0];
  en.tapped=true;if(R>energyAvail(me)){en.tapped=false;return toast('Energia insuficiente.')}
- const m=txt.match(/previna (\d) de dano numa unidade( sua)? alvo/i);
+ let m=txt.match(/previna (\d) de dano numa unidade( sua)? alvo/i);
  if(m){const list=(m[2]?inPlay(me):[...inPlay(me),...inPlay(1-me)]).filter(x=>isUnit(x)&&alive(x)&&!hiddenFor(x));const t=await pickTarget(`${en.name}: previna ${m[1]} de dano`,list,false);if(!t){en.tapped=false;return}
   P.actions--;if(R)payR(me,R);t.prevent=(t.prevent||0)+(+m[1]);log(`${P.name} ativa ${en.name}: ${t.name} previne ${m[1]} de dano neste turno.`)}
  else if(/fica Aquecida/i.test(txt)){const list=units(me).filter(x=>x.kw.ecto&&alive(x));const t=await pickTarget(`${en.name}: qual unidade com Ectotermia fica Aquecida?`,list,false);if(!t){en.tapped=false;return}
   P.actions--;if(R)payR(me,R);t.sunT=Math.max(t.sunT||0,G.turnNo);log(`${P.name} ativa ${en.name}: ${t.name} fica Aquecida até o fim do turno.`)}
  else if((m=txt.match(/remova (\d) de dano de uma unidade (\S+) sua/i))){const list=inPlay(me).filter(x=>isUnit(x)&&alive(x)&&x.dmg>0&&(x.c.nat===m[2]||x.c.cl===m[2]));const t=await pickTarget(`${en.name}: remova ${m[1]} de dano`,list,false);if(!t){en.tapped=false;return}
   P.actions--;if(R)payR(me,R);healUnit(t,(+m[1]));log(`${P.name} ativa ${en.name}: remove ${m[1]} de dano de ${t.name}.`)}
+ else if((m=txt.match(/cause (\d) de dano numa unidade que não seja (\S+)\./i))){const list=[...inPlay(me),...inPlay(1-me)].filter(x=>isUnit(x)&&alive(x)&&!x.isLeader&&!hiddenFor(x)&&x.c.nat!==m[2]&&canBeTargetedBy(x,me));const t=await pickTarget(`${en.name}: ${m[1]} de dano numa unidade que não seja ${m[2]}`,list,false);if(!t){en.tapped=false;return}
+  P.actions--;if(R)payR(me,R);const d=dealDamage(null,t,+m[1]);log(`${P.name} ativa ${en.name}: ${d} de dano em ${t.name}.`);checkDeaths()}
  else{P.actions--;if(R)payR(me,R);log(`${P.name} ativa ${en.name}. Efeito manual: ${txt}`)}
  commit()}
 async function quickUse(u,i){const q=quickAbs(u)[i];if(!q)return;const mx=Math.floor(energyAvail(u.owner)/q.R);if(mx<1)return toast('Energia insuficiente.');
@@ -855,3 +860,10 @@ window.trapMatchesDbg=trapMatches;window.__calDebug={playAt,askTraps,commit:()=>
 addEventListener('calamitas-art',()=>{try{if(G)render()}catch(e){}});
 window.CalBattle={show(){if(!window.CalShared||!CalShared.D()){setTimeout(()=>this.show(),300);return}init();if(B.view==='lobby')renderLobby()}};
 }
+
+/* v0.6.20: texto das cartas se ajusta ao espaço (diminui a letra antes de cortar) */
+(function(){const MIN={fp:7,fz:10.5};let q=false;
+ function fit(){q=false;document.querySelectorAll('.bc.fr .ftx:not([data-fit])').forEach(el=>{const card=el.closest('.bc.fr');const mode=card.classList.contains('fz')?'fz':card.classList.contains('fp')?'fp':null;if(!mode||!el.clientHeight)return;el.dataset.fit='1';el.style.fontSize='';let f=parseFloat(getComputedStyle(el).fontSize);const mn=MIN[mode];
+  while(el.scrollHeight>el.clientHeight+1&&f>mn){f=Math.max(mn,f-0.5);el.style.fontSize=f+'px';el.style.lineHeight='1.15'}
+  card.classList.toggle('ftcut',el.scrollHeight>el.clientHeight+1)})}
+ new MutationObserver(()=>{if(!q){q=true;requestAnimationFrame(fit)}}).observe(document.body,{childList:true,subtree:true});})();
