@@ -235,6 +235,8 @@ function rawCanAttack(a,t){if(G.over||G.turn!==a.owner)return false;if(t&&t.trap
  if(a.moved&&(a.kw.alcance||kwN(a,'alcance')||a.kw.longo||hasK(a,'longo')))return false;
  if(a.attacked||a.tapped||(a.kw.barreira&&!(a.held&&a.held.length&&a.name==='Casamata'))||atk(a)<=0||a.noAttackUntil>=G.turnNo)return false;
  if(isSick(a))return false;
+ if(G.pending&&G.pending.inv!==undefined)return false;
+ if(a.invT===G.turnNo&&t&&(t.player!==undefined||t.loc==='base'))return false;
  if(a.c.t==='Construção'&&a.loc!=='board')return false;
  const opp=1-a.owner;
  if(t.player!==undefined)return t.player===opp&&!G.p[opp].leader&&((a.loc==='board'&&a.r===rearRow(opp))||onTunnel(a)||(hasK(a,'sniper')&&a.loc==='board'));
@@ -351,7 +353,7 @@ function doMove(u,m){const r0=u.loc==='board'?u.r:-1;u.postMove=false;if(m.fromB
  else{G.board[u.r][u.col]=null;placeOnBoard(u,m.r,m.c)}
  u.moved=true;
  if(u.loc==='board'&&!hasK(u,'voar')){for(const g of orthAdjUnits(u,1-u.owner).concat(boardCards(1-u.owner).filter(x=>x.c.t==='Construção'&&Math.abs(x.r-u.r)+Math.abs(x.col-u.col)===1)))if(g.kw.guarda){dealDamage(g,u,g.kw.guarda);log(`Guarda: ${g.name} fere ${u.name}.`)}checkDeaths()}
-  return alive(u)&&u.loc==='board'&&u.r===rearRow(1-u.owner)&&r0!==rearRow(1-u.owner)}
+  const inv=alive(u)&&u.loc==='board'&&u.r===rearRow(1-u.owner)&&r0!==rearRow(1-u.owner);if(inv)u.invT=G.turnNo;return inv}
 
 // ----- energia e custos -----
 function payR(p,n){const P=G.p[p];const take=Math.min(P.pool,n);P.pool-=take;n-=take;
@@ -608,9 +610,11 @@ function useQuick(u,i,k){const q=quickAbs(u)[i];const P=G.p[u.owner];k=Math.max(
  log(`${u.name}: paga ${q.R*k}R${k>1?` (${k} vezes)`:''}. ${t}${done?'':' (efeito manual)'}.`);return true}
 function hasActivation(u){return!!(u.kw.teia||casteOf(u)==='op'||AB[u.name]||genAb(u)||(u.kw.ecdise&&!u.ecdUsed)||quickAbs(u).length)}
 const isReactAb=u=>{const a=abOf(u);return!!u.kw.teia||casteOf(u)==='op'||!!(a&&!a.noReact)||!!(!a&&genAb(u))||!!u.kw.escapista||(u.whisper||0)>0||/pode ser usad[ao] como rea[çc][ãa]o/i.test(u.c.h||'')};
+function desmCost(u){const m=(u.c&&u.c.h||'').match(/Desmontar (\d)\s*([RD])/i);if(!m)return null;return m[2].toUpperCase()==='R'?{R:+m[1],D:0}:{R:0,D:+m[1]}}
 function abilities(u){if(G.over||!alive(u))return[];const mine=G.turn===u.owner;if(!mine&&!isReactAb(u))return[];const o=[];const P=G.p[u.owner];if(P.actions<1)return o;if(isSick(u)&&mine)return o;
  if((u.whisper||0)>0&&P.actions>=2)o.push({id:'unwhisper',label:`Remover 1 Sussurro (${u.whisper}), 2 ações`,t:null});
  if(u.kw.escapista&&isUnit(u)&&!u.isLeader){const k=parseCost(u.kw.escapista.toUpperCase());if(k.R<=energyAvail(u.owner)&&k.D<=P.hand.length)o.push({id:'escape',label:`${u.kw.escapista.toUpperCase()}, Escapista: volta para a mão (Reação)`,t:null})}
+ {const dm=desmCost(u);if(mine&&dm&&(u.loc==='board'||u.loc==='base')&&!u.isLeader&&dm.R<=energyAvail(u.owner)&&dm.D<=P.hand.length)o.push({id:'desm',label:`Desmontar ${dm.R?dm.R+'R':dm.D+'D'}: a carta volta para a mão`,t:null})}
  if(mine&&u.kw.ecdise&&!u.ecdUsed&&u.dmg>0&&!u.attacked&&!u.tapped&&energyAvail(u.owner)>=1)o.push({id:'ecdise',label:'1R, Ecdise (uma vez): cura todo o dano e +1/+1',t:null});
  if(u.kw.teia&&u.loc==='board'&&!u.tapped&&!(u.attacked&&isUnit(u))&&!(isSick(u)&&mine))o.push({id:'teia',label:'Teia: Ativar: unidade inimiga a até 2 casas fica Presa até o fim da rodada',t:'teia'});
  if(casteOf(u)==='op'&&hasRainha(u.owner)&&!u.tapped&&!(u.attacked&&isUnit(u))&&!(isSick(u)&&mine))o.push({id:'opEn',label:'Operária: Ativar: gere 1 energia',t:null});
@@ -627,6 +631,7 @@ function useAbility0(u,id,t,disc){const ab=abilities(u).find(a=>a.id===id);if(!a
  if(id==='teia'){u.tapped=true;t.noMoveUntil=Math.max(t.noMoveUntil||0,G.turnNo+1);log(`${u.name} lança Teia: ${t.name} fica Presa até o fim da rodada.`);return true}
  if(id==='opEn'){u.tapped=true;P.pool++;log(`${u.name} (Operária) gera 1 energia.`);return true}
  if(id==='unwhisper'){P.actions--;u.whisper=Math.max(0,(u.whisper||0)-1);log(`${G.p[u.owner].name} afasta um Sussurro de ${u.name}.`);if(G.whQ)G.whQ=G.whQ.filter(q=>q.uid!==u.uid||u.whisper>=3);return true}
+ if(id==='desm'){const k=desmCost(u);if(k.R)payR(u.owner,k.R);if(k.D){const d=disc&&disc.length?disc:P.hand.slice().sort((a,b)=>totalCost(a.c)-totalCost(b.c)).slice(0,k.D);discardCards(u.owner,d.slice(0,k.D),true)}log(`${u.name} é desmontada e volta para a mão.`);bounce(u);return true}
  if(id==='escape'){const k=parseCost(u.kw.escapista.toUpperCase());if(k.R)payR(u.owner,k.R);if(k.D){const d=disc&&disc.length?disc:P.hand.slice().sort((a,b)=>totalCost(a.c)-totalCost(b.c)).slice(0,k.D);discardCards(u.owner,d.slice(0,k.D),true)}log(`${u.name} usa Escapista.`);bounce(u);return true}
  if(id==='gen'){const g=genAb(u);if(g.R)payR(u.owner,g.R);u.tapped=true;log(`${u.name} ativa. Efeito manual: ${g.txt}`);return true}
  const a=abOf(u);if(a.R)payR(u.owner,a.R);G.__discSum=0;if(a.D){let d=disc&&disc.length?disc:[];if(d.length<a.D)d=[...d,...P.hand.filter(x=>!d.includes(x)).sort((x,y)=>totalCost(x.c)-totalCost(y.c)).slice(0,a.D-d.length)];d=d.slice(0,a.D);G.__discSum=d.reduce((s,x)=>s+totalCost(x.c),0);discardCards(u.owner,d,true)}
