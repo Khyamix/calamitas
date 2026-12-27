@@ -272,7 +272,7 @@ function reveal(u){if(u.hidden){u.hidden=false;log(`${u.name} é revelada!`);if(
 function inimOne(i,t){if(!i||!t.c)return 0;const k=i.k.toLowerCase();return(t.c.nat||'').toLowerCase().startsWith(k.slice(0,5))||(t.c.cl||'').toLowerCase()===k?i.n:0}
 function inimBonus(a,t){let n=inimOne(a.kw.inimigo,t);const h=G.p[a.owner]&&G.p[a.owner].hunt;if(h&&h.t===G.turnNo&&isUnit(a)&&a.c.nat==='Aves')n+=inimOne({k:h.k,n:1},t);return n}
 
-function combat(a,t,opts={}){a.__d0=a.dmg;t.__d0=t.dmg;t.__pack=!!(isUnit(a)&&isUnit(t)&&a.c.nat==='Mamíferos'&&t.matT===G.turnNo+':'+a.owner&&hasDoc(a.owner,'Lei da Matilha'));if(isUnit(a)&&a.c.nat==='Mamíferos')t.matT=G.turnNo+':'+a.owner;const __ah=a.hidden&&a.name==='Assassino Astuto';reveal(a);
+function combat(a,t,opts={}){G.fx={n:((G.fx&&G.fx.n)||0)+1,a:a.uid,t:t&&t.uid!==undefined?t.uid:null,p:t&&t.player!==undefined?t.player:null};a.__d0=a.dmg;t.__d0=t.dmg;t.__pack=!!(isUnit(a)&&isUnit(t)&&a.c.nat==='Mamíferos'&&t.matT===G.turnNo+':'+a.owner&&hasDoc(a.owner,'Lei da Matilha'));if(isUnit(a)&&a.c.nat==='Mamíferos')t.matT=G.turnNo+':'+a.owner;const __ah=a.hidden&&a.name==='Assassino Astuto';reveal(a);
  if(t.player!==undefined){let n=atk(a)+(atk(a)>0?kwN(a,'critico'):0);hurtPlayer(t.player,n,a);onPlayerHit(a);return}
  const __th=t.hidden&&t.name==='Assassino Astuto';reveal(t);
  {const as=__ah?a:(__th?t:null);if(as){const o=as===a?t:a;const ok=as===a||canStrikeBack(t,a);if(ok&&alive(o)&&isUnit(o)){const d=dealDamage(as,o,3);log(`Assassino Astuto se revela: ${d} de dano em ${o.name}.`);if(o.dmg>=dfn(o)){checkDeaths();return}}}}

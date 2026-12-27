@@ -217,7 +217,7 @@ function render(){if(B.view!=='game')return;const root=$('#bt');hideZoom();
  <div class="bhand">${spect?'<span class="muted">Espectador: as mãos ficam escondidas.</span>':G.p[me].hand.map(u=>cardHTML(u,h,{hand:true})).join('')||'<span class="muted">mão vazia</span>'}</div>${spect?'':handManualBar(me)}</div>
  <div class="muted small">Mão do adversário: ${G.p[op].hand.length} cartas · Partida ${esc(B.code)}</div></div>
  <aside class="bside"><div class="pane" id="bAct">${actionsHTML()}</div><div class="pane" id="bDet">${detailHTML(findU(B.sel&&B.sel.uid)||findU(B.hover))}</div>
- <div class="pane"><div class="row"><button class="small" data-act="undo" title="Volta a partida para o estado anterior à última jogada (para testes)">↶ Desfazer jogada</button><button class="small ${B.big?'pri':''}" data-act="bigb" title="Aumenta as cartas do campo e estreita o painel lateral">${B.big?'✓ ':''}Campo maior</button></div><label class="chk small"><input type="checkbox" id="apChk" ${B.autoPass?'checked':''}> Passar automaticamente nas janelas de resposta</label><label class="chk small"><input type="checkbox" id="zoomChk" ${B.zoomOn?'checked':''}> Ampliar carta ao passar o mouse (no celular: segure o dedo)</label><label class="chk small"><input type="checkbox" id="artChk" ${B.artOn?'checked':''}> Mostrar as artes (cartas e campo de batalha)</label><label class="small fdk">Escurecer o campo de batalha <input type="range" id="fieldDk" min="0" max="90" step="5" value="${B.fieldDk}"> <span id="fieldDkV">${B.fieldDk}%</span></label></div><div class="pane"><h3>Histórico</h3><ul class="blog">${G.log.slice(-80).reverse().map(l=>`<li class="${/^—/.test(l)?'tn':''}">${esc(l)}</li>`).join('')}</ul><button data-act="copylog">Copiar histórico</button></div></aside></div>`;
+ <div class="pane"><div class="row"><button class="small" data-act="undo" title="Volta a partida para o estado anterior à última jogada (para testes)">↶ Desfazer jogada</button><button class="small ${B.big?'pri':''}" data-act="bigb" title="Aumenta as cartas do campo e estreita o painel lateral">${B.big?'✓ ':''}Campo maior</button></div><label class="chk small"><input type="checkbox" id="apChk" ${B.autoPass?'checked':''}> Passar automaticamente nas janelas de resposta</label><label class="chk small"><input type="checkbox" id="zoomChk" ${B.zoomOn?'checked':''}> Ampliar carta ao passar o mouse (no celular: segure o dedo)</label><label class="chk small"><input type="checkbox" id="sndChk" ${B.snd?'checked':''}> Sons</label><label class="chk small"><input type="checkbox" id="animChk" ${B.anim?'checked':''}> Animações</label><label class="chk small"><input type="checkbox" id="artChk" ${B.artOn?'checked':''}> Mostrar as artes (cartas e campo de batalha)</label><label class="small fdk">Escurecer o campo de batalha <input type="range" id="fieldDk" min="0" max="90" step="5" value="${B.fieldDk}"> <span id="fieldDkV">${B.fieldDk}%</span></label></div><div class="pane"><h3>Histórico</h3><ul class="blog">${G.log.slice(-80).reverse().map(l=>`<li class="${/^—/.test(l)?'tn':''}">${esc(l)}</li>`).join('')}</ul><button data-act="copylog">Copiar histórico</button></div></aside></div>`;
  maybeModal()}
 function handManualBar(me){const s=B.sel;const u=s&&findU(s.uid);if(!u||u.loc!=='hand'||u.owner!==me||G.over)return'';const t=u.c.t;const P=G.p[me];let pb='';
  if(myTurn()){if(t==='Recurso'&&!P.energyPlayed)pb+=`<button class="pri" data-act="energycard">Jogar ${esc(u.name)} como energia</button>`;
@@ -856,6 +856,62 @@ document.addEventListener('change',e=>{if(e.target.id==='apChk'){B.autoPass=e.ta
  if(e.target.id==='fieldDk'){B.fieldDk=+e.target.value;lsSet(FK,B.fieldDk)}
  if(e.target.id==='artChk'){B.artOn=e.target.checked;lsSet(AK,B.artOn);document.documentElement.classList.toggle('arton',B.artOn);if(G)render()}});
 
+
+/* ===== v0.6.21: animações, sons, mão em leque, arrastar e seta de alvo ===== */
+const SNDK='calamitas.snd.v1';B.snd=lsGet(SNDK,true);
+let AC=null;function ac(){if(!AC){try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch(e){AC=null}}if(AC&&AC.state==='suspended')AC.resume().catch(()=>{});return AC}
+addEventListener('pointerdown',()=>{if(B.snd)ac()},{capture:true});
+function tone(f,d,type,vol,f2,dl){const c=ac();if(!c)return;const t0=c.currentTime+(dl||0);const o=c.createOscillator(),g=c.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f,t0);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t0+d);g.gain.setValueAtTime(0.0001,t0);g.gain.exponentialRampToValueAtTime(vol,t0+0.01);g.gain.exponentialRampToValueAtTime(0.0001,t0+d);o.connect(g).connect(c.destination);o.start(t0);o.stop(t0+d+0.02)}
+function noise(d,vol,ff,dl,hp){const c=ac();if(!c)return;const t0=c.currentTime+(dl||0);const n=Math.floor(c.sampleRate*d);const bf=c.createBuffer(1,n,c.sampleRate);const ch=bf.getChannelData(0);for(let i=0;i<n;i++)ch[i]=(Math.random()*2-1)*(1-i/n);const s=c.createBufferSource();s.buffer=bf;const fl=c.createBiquadFilter();fl.type=hp?'highpass':'lowpass';fl.frequency.value=ff;const g=c.createGain();g.gain.value=vol;s.connect(fl).connect(g).connect(c.destination);s.start(t0)}
+const SFX={attack:()=>{noise(.16,.35,2500,0,true);tone(110,.18,'sine',.5,45,.13)},
+ hit:()=>{tone(170,.12,'square',.08,80);noise(.08,.25,900)},
+ heal:()=>{tone(520,.14,'sine',.12,780);tone(780,.18,'sine',.08,1040,.08)},
+ death:()=>{tone(240,.55,'sawtooth',.09,55);noise(.45,.18,500)},
+ play:()=>{noise(.07,.18,4000,0,true);tone(260,.1,'triangle',.18,380)},
+ draw:()=>noise(.11,.14,5000,0,true),
+ turn:()=>{tone(660,.16,'sine',.12);tone(990,.3,'sine',.1,null,.13)},
+ trap:()=>{tone(1300,.09,'square',.07,350);noise(.22,.25,1400,.05)}};
+const sfxT={};function sfx(k,dl){if(!B.snd||!SFX[k])return;const now=performance.now();if(sfxT[k]&&now-sfxT[k]<90)return;sfxT[k]=now;const go=()=>{try{SFX[k]()}catch(e){}};dl?setTimeout(go,dl):go()}
+function fxEl(uid){return document.querySelector(`#bt .bboard [data-uid="${uid}"],#bt .bbase [data-uid="${uid}"]`)}
+function fxSnap(){if(!G)return null;const m={};for(const p of[0,1])for(const u of inPlay(p)){if(u.uid==null)continue;const el=fxEl(u.uid);m[u.uid]={dmg:u.dmg||0,loc:u.loc,el:el?el.outerHTML:null,rect:el?el.getBoundingClientRect():null}}
+ const me=ME();return{code:B.code,m,fx:G.fx?G.fx.n:0,fxd:G.fx,turn:G.turn,turnNo:G.turnNo,traps:(G.traps||[]).length,hand:me>=0&&G.p[me]?G.p[me].hand.length:0,trapRect:null}}
+function floatNum(el,txt,cls,dl){if(!el)return;const r=el.getBoundingClientRect();const d=document.createElement('div');d.className='fxnum '+cls;d.textContent=txt;d.style.left=(r.left+r.width/2)+'px';d.style.top=(r.top+r.height*0.35)+'px';d.style.animationDelay=(dl||0)+'ms';document.body.appendChild(d);setTimeout(()=>d.remove(),1400+(dl||0))}
+function ghost(p,dl){if(!p||!p.el||!p.rect)return;const w=document.createElement('div');w.className='fxghost';w.innerHTML=p.el;w.style.left=p.rect.left+'px';w.style.top=p.rect.top+'px';w.style.width=p.rect.width+'px';w.style.height=p.rect.height+'px';w.style.animationDelay=(dl||0)+'ms';document.body.appendChild(w);setTimeout(()=>w.remove(),900+(dl||0))}
+function fxRun(a,b){if(!a||!b||a.code!==b.code||!B.anim)return;let dl=0;
+ if(b.fx&&b.fx!==a.fx&&b.fxd){const f=b.fxd;const ae=fxEl(f.a);const tr=f.t!=null?fxEl(f.t):document.querySelector(`#bt [data-player="${f.p}"]`);const pa=a.m[f.a];
+  const from=ae?ae.getBoundingClientRect():(pa&&pa.rect);const to=tr?tr.getBoundingClientRect():(f.t!=null&&a.m[f.t]&&a.m[f.t].rect);
+  if(from&&to){const dx=(to.left+to.width/2)-(from.left+from.width/2),dy=(to.top+to.height/2)-(from.top+from.height/2);const k=0.62;
+   if(ae&&ae.animate)ae.animate([{transform:'translate(0,0)',zIndex:20},{transform:`translate(${dx*k}px,${dy*k}px) scale(1.08)`,offset:.45,zIndex:20},{transform:'translate(0,0)',zIndex:20}],{duration:520,easing:'cubic-bezier(.3,.7,.4,1)'});
+   if(tr&&tr.animate)tr.animate([{transform:'translate(0,0)'},{transform:'translate(0,0)',offset:.4},{transform:'translate(4px,-2px)',offset:.5},{transform:'translate(-4px,2px)',offset:.62},{transform:'translate(2px,0)',offset:.75},{transform:'translate(0,0)'}],{duration:520})}
+  sfx('attack');dl=260}
+ let hurt=0,heal=0,died=0;
+ for(const id in a.m){const p=a.m[id],q=b.m[id];if(!q||q.loc==='grave'){if(p.loc!=='hand'){ghost(p,dl+120);died++}continue}
+  const el=fxEl(id);if(q.dmg>p.dmg){floatNum(el,'-'+(q.dmg-p.dmg),'dmg',dl);hurt++}else if(q.dmg<p.dmg){floatNum(el,'+'+(p.dmg-q.dmg),'heal',dl);heal++}}
+ let entered=0;for(const id in b.m)if(!a.m[id]){const el=fxEl(id);if(el){el.classList.add('fxin');entered++}}
+ if(hurt)sfx('hit',dl);if(heal)sfx('heal',dl);if(died)sfx('death',dl+150);if(entered&&b.fx===a.fx)sfx('play');
+ if(b.traps<a.traps)sfx('trap');if(b.turn!==a.turn)sfx('turn',dl+200);else if(b.hand>a.hand)sfx('draw')}
+/* mão em leque: distribui e sobrepõe as cartas quando não cabem */
+function fanHand(){const h=document.querySelector('#bt .bhand');if(!h)return;const cs=[...h.querySelectorAll(':scope > .bc')];const n=cs.length;if(!n)return;h.classList.add('fan');
+ const W=h.clientWidth-16,cw=cs[0].offsetWidth||108;const need=n*cw+(n-1)*6;const ov=need>W&&n>1?Math.min(cw*0.62,(need-W)/(n-1)+6):0;
+ cs.forEach((c,i)=>{const t=n>1?(i-(n-1)/2)/((n-1)/2):0;c.style.setProperty('--rot',(t*Math.min(10,n*1.2)).toFixed(2)+'deg');c.style.setProperty('--dy',(Math.abs(t)*Math.min(14,n*1.6)).toFixed(1)+'px');c.style.marginLeft=i&&ov?(-ov)+'px':'';c.style.zIndex=i+1})}
+addEventListener('resize',()=>{try{fanHand()}catch(e){}});
+B.anim=lsGet('calamitas.anim.v1',true);
+let FXP=null;const _render0=render;render=function(){_render0.apply(this,arguments);try{fanHand()}catch(e){}let b=null;try{b=fxSnap();fxRun(FXP,b)}catch(e){console.warn(e)}FXP=b;try{arrowSync()}catch(e){}};
+/* seta de alvo e arrastar cartas da mão */
+const ARWD=document.createElement('div');ARWD.innerHTML='<svg id="fxarrow" xmlns="http://www.w3.org/2000/svg"><defs><marker id="fxah" markerWidth="5" markerHeight="5" refX="2.6" refY="2.5" orient="auto"><path d="M0,0 L5,2.5 L0,5 z" fill="#ffcf4a"/></marker></defs><path class="fxap" d="M0,0" stroke="#ffcf4a" stroke-width="6" fill="none" stroke-linecap="round" marker-end="url(#fxah)" opacity=".9"/></svg>';const ARW=ARWD.firstChild;
+document.body.appendChild(ARW);let MX=-1,MY=-1;
+function selEl(){const s=B.sel;if(!s||!G)return null;if(s.type==='hand'){const u=findU(s.uid);const k=u&&!s.mode&&needsTarget(u);if(!k||k==='place')return null;return document.querySelector(`#bt .bhand [data-uid="${s.uid}"]`)}if(!['unit','ability'].includes(s.type))return null;return fxEl(s.uid)}
+function arrowSync(){const el=selEl();const p=ARW.querySelector('.fxap');if(!el||MX<0||DR){ARW.style.display='none';return}const r=el.getBoundingClientRect();const x0=r.left+r.width/2,y0=r.top+r.height/2;const dx=MX-x0,dy=MY-y0;if(Math.hypot(dx,dy)<30){ARW.style.display='none';return}
+ const cx=(x0+MX)/2-dy*0.18,cy=(y0+MY)/2+dx*0.18;p.setAttribute('d',`M${x0},${y0} Q${cx},${cy} ${MX},${MY}`);ARW.style.display='block'}
+let DR=null,eatClick=false;
+document.addEventListener('mousemove',e=>{MX=e.clientX;MY=e.clientY;if(DR){const d=Math.hypot(e.clientX-DR.x,e.clientY-DR.y);if(!DR.on&&d>10){DR.on=true;const g=DR.el.cloneNode(true);g.classList.add('fxdrag');g.style.width=DR.el.offsetWidth+'px';g.style.height=DR.el.offsetHeight+'px';document.body.appendChild(g);DR.g=g;DR.el.classList.add('fxsrc');hideZoom();const u=findU(DR.uid);if(u&&!(B.sel&&B.sel.uid===DR.uid))clickCard(u)}
+  if(DR.on&&DR.g){DR.g.style.left=(e.clientX-DR.g.offsetWidth/2)+'px';DR.g.style.top=(e.clientY-DR.g.offsetHeight*0.6)+'px'}}arrowSync()},{passive:true});
+document.addEventListener('mousedown',e=>{if(e.button!==0||!G||B.view!=='game'||ME()<0)return;const c=e.target.closest('#bt .bhand > .bc[data-uid]');if(!c)return;DR={uid:+c.dataset.uid,el:c,x:e.clientX,y:e.clientY,on:false}});
+document.addEventListener('mouseup',e=>{const d=DR;DR=null;if(!d||!d.on)return;if(d.g)d.g.remove();d.el.classList.remove('fxsrc');
+ const t=document.elementFromPoint(e.clientX,e.clientY);const drop=t&&t.closest('#bt [data-cell], #bt [data-base], #bt .bboard [data-uid], #bt .bbase [data-uid], #bt [data-player]');
+ if(drop&&!document.querySelector('#bmodal .row, #bmodal .pick')&&B.sel&&B.sel.uid===d.uid)drop.click();eatClick=true;setTimeout(()=>{eatClick=false},60);arrowSync()});
+document.addEventListener('click',e=>{if(eatClick){eatClick=false;e.stopPropagation();e.preventDefault()}},true);
+document.addEventListener('change',e=>{if(e.target.id==='sndChk'){B.snd=e.target.checked;lsSet(SNDK,B.snd);if(B.snd){ac();sfx('play')}}if(e.target.id==='animChk'){B.anim=e.target.checked;lsSet('calamitas.anim.v1',B.anim)}});
 window.trapMatchesDbg=trapMatches;window.__calDebug={playAt,askTraps,commit:()=>commit(),tryAttack,resolveResp,respOptions,startAttack,respPlayHand,afterMove,setDefense,pushResp,findU,askTraps,peekHand,me:()=>ME(),act,manualAuto,clickCard,B};
 addEventListener('calamitas-art',()=>{try{if(G)render()}catch(e){}});
 window.CalBattle={show(){if(!window.CalShared||!CalShared.D()){setTimeout(()=>this.show(),300);return}init();if(B.view==='lobby')renderLobby()}};
