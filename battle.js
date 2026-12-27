@@ -459,8 +459,7 @@ async function maybeModal(){if(modalKey==='choose')return;const me=ME();if(me<0|
  if(G.startAsk&&G.startAsk.p===me&&myTurn()&&!modalKey){const A=G.startAsk;G.startAsk=null;const P=G.p[me];
   if(A.kind==='uhgow'&&P.deck.length){const top=P.deck[P.deck.length-1];const ch=await new Promise(res=>{const m=modal(`<h3>Uhgow Wey: topo do deck</h3><div class="pick">${cardHTML(Object.assign(mk(top,me),{loc:'hand'}),null)}</div><div class="row"><button class="pri" data-k>Deixar no topo</button><button data-b>Mandar para o fundo</button></div>`,'choose');m.onclick=e=>{if(e.target.closest('[data-k]')){closeModal();res(0)}if(e.target.closest('[data-b]')){closeModal();res(1)}}});
    if(ch){P.deck.unshift(P.deck.pop());log('Uhgow Wey manda a carta do topo para o fundo do deck.')}else log('Uhgow Wey olha o topo do deck.');for(let i=0;i<(A.draw||0);i++)draw(P);commit();return}
-  if(A.kind==='khyamix'){const L=leaderOf(me);const ch=await new Promise(res=>{const m=modal(`<h3>Khyamix: início do turno</h3><div class="row"><button class="pri" data-a>+2/+0 até o fim do turno</button><button class="pri" data-v>Voar até o fim do turno</button></div>`,'choose');m.onclick=e=>{if(e.target.closest('[data-a]')){closeModal();res('a')}if(e.target.closest('[data-v]')){closeModal();res('v')}}});
-   if(L){if(ch==='a'){L.tA+=2;log('Khyamix ganha +2/+0 até o fim do turno.')}else{L.tKw.voar=true;log('Khyamix ganha Voar até o fim do turno.')}}commit();return}}
+  }
  }
 
 /* ---------- busca no deck ---------- */
