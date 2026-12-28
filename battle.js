@@ -152,8 +152,10 @@ const TYPECOL=R.TYPECOL||{};
 function clanMono(cl){if(!cl)return'';const w=cl.trim().split(/\s+/);return w.length>1?(w[0][0]+w[1][0]).toUpperCase():cl.slice(0,2)}
 function stCls(cur,pr){return cur>pr?'up':cur<pr?'dn':''}
 function statsOf(u){const c=u.c;const a=atk(u),d=alive(u)?remaining(u):dfn(u);return{a,d,ac:stCls(a,c.a||0),dc:(u.dmg>0&&alive(u))?'dn':stCls(d,c.d||0)}}
-function gemsHTML(u){const k=u.cost||{},n=u.c.nat;let g='';if(k.D)g+=`<i class="g gx gdc" title="${k.D} de descarte">${k.D}${CalIcons.discard()}</i>`;
- if(k.R||!k.D)g+=`<i class="g gx gr" title="${k.R||0} de energia (${esc(n)})">${k.R||0}${CalIcons.energy(n)}</i>`;return g}
+function gemsHTML(u){const k0=u.cost||{},n=u.c.nat;let k=k0,cR='',cD='';
+ if(G&&u.loc==='hand'&&u.owner===ME()&&u.c.t!=='Recurso'){try{const e=effCost(u.owner,u);k={R:e.R,D:e.D};cR=e.R<(k0.R||0)?' gdown':e.R>(k0.R||0)?' gup':'';cD=e.D<(k0.D||0)?' gdown':e.D>(k0.D||0)?' gup':''}catch(_){k=k0}}
+ let g='';if(k.D||k0.D)g+=`<i class="g gx gdc${cD}" title="${k.D} de descarte${cD?' (custo original '+(k0.D||0)+')':''}">${k.D}${CalIcons.discard()}</i>`;
+ if(k.R||k0.R||!(k.D||k0.D))g+=`<i class="g gx gr${cR}" title="${k.R||0} de energia (${esc(n)})${cR?' — custo original '+(k0.R||0):''}">${k.R||0}${CalIcons.energy(n)}</i>`;return g}
 function artImg(c){return`<img class="fai" src="art/${CalShared.artSlug(c.n)}.jpg" alt="" loading="lazy" onerror="this.closest('.fr').classList.add('noart');this.remove()">`}
 function frameState(u){const me=ME();const sick=alive(u)&&!u.trap&&isSick(u);let act='';
  if(alive(u)&&!u.trap&&u.loc!=='hand'&&hasActivation(u)){const can=u.owner===me&&(myTurn()&&abilities(u).length>0||canQuick(u)&&quickAbs(u).some(q=>q.R<=energyAvail(me)));act=`<i class="av ${can?'on':''}" ${u.owner===me?`data-avu="${u.uid}"`:''} title="${can?'Clique para ativar':'Tem habilidade de Ativar'}">⚡</i>`}
