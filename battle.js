@@ -21,11 +21,11 @@ function loadCards(){if(Object.keys(CARDS).length)return;try{window.CALKW=(D().k
 function units0(){const o=[];for(const P of G.p)o.push(...P.hand,...P.base,...P.docs);for(const row of G.board)for(const x of row)if(x)o.push(x);o.push(...(G.traps||[]));return o}
 function pack(){
  const tok={};for(const n in CARDS)if(!B.baseNames.has(n))tok[n]=CARDS[n];
- const g=JSON.parse(JSON.stringify(G,(k,v)=>{if(k==='c'||k==='onLog'||k.startsWith('__'))return undefined;if(k==='kw'&&v&&typeof v==='object'){const o={};for(const x in v)if(v[x])o[x]=v[x];return o}return v}));
+ const g=JSON.parse(JSON.stringify(G,function(k,v){if(k==='c'&&v&&typeof v==='object'&&this&&this.name!==undefined&&CARDS[this.name]===v)return undefined;if(k==='onLog'||k.startsWith('__'))return undefined;if(k==='kw'&&v&&typeof v==='object'){const o={};for(const x in v)if(v[x])o[x]=v[x];return o}return v}));
  g.log=g.log.slice(-150);g._tok=tok;g._uid=UID;return g}
 function unpack(g){
  g=structuredClone(g);for(const n in (g._tok||{}))if(!CARDS[n])CARDS[n]=g._tok[n];G=g;let mx=g._uid||1;
- for(const u of units0()){u.c=CARDS[u.name]||{n:u.name,cost:'-',t:'Unidade',h:'',nat:'',a:0,d:0};u.kw=Object.assign(kwOf(u.c),u.kw||{});u.mods=u.mods||[];u.buffs=u.buffs||[];u.tKw=u.tKw||{};if(u.uid>=mx)mx=u.uid+1}
+ for(const u of units0()){u.c=(u.c&&typeof u.c==='object'&&u.c.n)?u.c:CARDS[u.name]||{n:u.name,cost:'-',t:'Unidade',h:'',nat:'',a:0,d:0};u.kw=Object.assign(kwOf(u.c),u.kw||{});u.mods=u.mods||[];u.buffs=u.buffs||[];u.tKw=u.tKw||{};if(u.uid>=mx)mx=u.uid+1}
  UID=mx;G.onLog=null;
  G.traps=G.traps||[];for(let r=0;r<G.board.length;r++)for(let c=0;c<G.board[r].length;c++){const x=G.board[r][c];if(x&&x.trap){G.board[r][c]=null;x.loc='trap';x.base=false;x.r=r;x.col=c;G.traps.push(x)}}
  for(const P of G.p){for(const x of [...P.base])if(x.trap){P.base.splice(P.base.indexOf(x),1);x.loc='trap';x.base=true;G.traps.push(x)}}}
@@ -48,7 +48,7 @@ function receive(doc){if(!doc)return;
  if(doc.g){unpack(doc.g);histPush(doc.g)}else G=null;
  if(B.sel&&!findU(B.sel.uid))B.sel=null;
  render()}
-async function fetchDoc(){try{const s=await B.db.doc('games/'+B.code).get();if(s.exists)receive(s.data())}catch(e){}}
+async function fetchDoc(){try{const s=await B.db.doc('games/'+B.code).get();if(s.exists&&!(s.data()||{}).deleted)receive(s.data())}catch(e){}}
 
 /* ---------- lobby ---------- */
 const DIAG=[];
@@ -90,7 +90,7 @@ function forget(code){lsSet(LSG,lsGet(LSG,[]).filter(g=>g.code!==code))}
 function deleteGame(code){const m=modal(`<h3>Apagar a partida ${esc(code)}?</h3><p>Ela some para os dois jogadores e não dá para recuperar.</p><div class="row"><button class="pri" data-yes>Apagar para os dois</button><button data-only>Só tirar da minha lista</button><button data-mcancel>Cancelar</button></div>`,'del');
  m.onclick=async e=>{if(e.target.closest('[data-mcancel]')){closeModal();return}
   if(e.target.closest('[data-only]')){closeModal();forget(code);toast('Partida tirada da lista.');return renderLobby()}
-  if(e.target.closest('[data-yes]')){closeModal();try{await B.db.doc('games/'+code).delete();diag('partida apagada '+code);toast('Partida apagada.')}catch(err){diag('apagar partida falhou',err);toast('Não consegui apagar no servidor ('+errMsg(err)+'). Tirei só da sua lista.')}
+  if(e.target.closest('[data-yes]')){closeModal();try{try{await B.db.doc('games/'+code).delete()}catch(e1){await B.db.doc('games/'+code).set({deleted:true,at:Date.now()})}diag('partida apagada '+code);toast('Partida apagada.')}catch(err){diag('apagar partida falhou',err);toast('Não consegui apagar no servidor ('+errMsg(err)+'). Tirei só da sua lista.')}
    forget(code);if(B.view==='game'&&B.code===code){if(B.unsub){B.unsub();B.unsub=null}if(B.rh){try{B.rh.leave()}catch(x){}B.rh=null}clearInterval(B.timer);G=null}renderLobby()}}}
 function pickDeck(){const id=$('#bDeck').value;const d=CalShared.decks()[id];if(!d){toast('Escolha um deck salvo e válido.');return null}
  const name=($('#bName').value||'').trim().slice(0,20)||'Jogador';lsSet(LSN,name);return {name,deck:{name:d.name,nat:d.nat,cards:d.cards,leader:d.leader||''}}}
@@ -106,7 +106,7 @@ async function joinGame(){if(!B.db)return;const code=($('#bCode').value||'').tri
  let l;try{l=await ref.acquire({holder:B.uid,ttlMs:8000});diag('reserva (acquire): '+JSON.stringify(l))}catch(e){diag('reserva (acquire) falhou',e);l={acquired:true,skipped:true}}
  if(!l.acquired){toast('Alguém está entrando nessa partida agora. Tente de novo em alguns segundos.');return}
  let snap;try{snap=await ref.get()}catch(e){diag('leitura da partida falhou',e);toast('Não consegui ler a partida: '+errMsg(e));return}
- diag('partida existe: '+snap.exists);if(!snap.exists){toast('Partida não encontrada. Confira o código.');return}
+ diag('partida existe: '+snap.exists);if(!snap.exists||(snap.data()||{}).deleted){toast('Partida não encontrada. Confira o código.');return}
  const doc=structuredClone(snap.data());
  if(doc.seats[0]&&doc.seats[0].id===B.uid){remember(code,'sua partida');return openGame(code)}
  if(doc.seats[1]&&doc.seats[1].id!==B.uid){toast('Essa partida já tem dois jogadores. Abrindo como espectador.');return openGame(code)}
@@ -122,7 +122,7 @@ async function openGame(code,quiet){
  $('#bt').innerHTML='<div class="box">Carregando partida…</div>';
  const ref=B.db.doc('games/'+code);let got=false;
  const t=setTimeout(()=>{if(!got){if(quiet)renderLobby();else $('#bt').innerHTML='<div class="box">Não consegui carregar a partida. Confira a conexão ou o código. <button id="bBack">Voltar</button></div>';const b=$('#bBack');if(b)b.onclick=()=>renderLobby()}},10000);
- B.unsub=ref.onSnapshot(s=>{diag('estado recebido seq='+(s.exists?s.data().seq:'-')+(s.metadata.fromCache?' (cache)':''));if(!s.exists){got=true;clearTimeout(t);forget(code);if(quiet)return renderLobby();$('#bt').innerHTML='<div class="box">Partida não encontrada: ela foi apagada ou o código está errado. <button id="bBack">Voltar</button></div>';$('#bBack').onclick=()=>renderLobby();return}
+ B.unsub=ref.onSnapshot(s=>{diag('estado recebido seq='+(s.exists?s.data().seq:'-')+(s.metadata.fromCache?' (cache)':''));if(!s.exists||(s.data()||{}).deleted){got=true;clearTimeout(t);forget(code);if(quiet)return renderLobby();$('#bt').innerHTML='<div class="box">Partida não encontrada: ela foi apagada ou o código está errado. <button id="bBack">Voltar</button></div>';$('#bBack').onclick=()=>renderLobby();return}
   if(!s.metadata.fromCache){got=true;clearTimeout(t)}receive(s.data())},e=>{clearTimeout(t);diag('escuta da partida falhou',e)});
  if(B.room){try{B.rh=B.room.join('cal-'+code);B.rh.on('tick',m=>{if(m&&m.seq>B.seq)fetchDoc()});B.rh.on('hello',m=>{if(!m)return;if(m.seq>B.seq)fetchDoc();else if(m.seq<B.seq)B.rh.emit('tick',{seq:B.seq})});diag('sala em tempo real: conectado')}catch(e){B.rh=null;diag('sala em tempo real falhou',e)}}else diag('sala em tempo real indisponível (só o banco será usado)')
  B.timer=setInterval(()=>{try{B.rh&&B.rh.emit('hello',{seq:B.seq})}catch(e){}},5000)}
@@ -246,7 +246,7 @@ function detailHTML(u){if(!u)return'<p class="muted">Passe o mouse ou toque numa
  if(hiddenFor(u))return`<h3>${u.trap?'Carta virada para baixo':'Carta oculta'}</h3><p>${u.trap?'Uma Armadilha ou Reação com Preparar. O dono dispara quando o Gatilho acontecer.':'Unidade com Tocaia. É revelada quando ataca ou é atacada.'}</p>`;
  const c=u.c,isU=(c.t==='Unidade'||c.t==='Construção')&&!u.trap;const g=D();const kws=R.kwsIn(g,(c.h||'')+' '+(c.cat||''));
  return`${CalShared.artHTML(c.n,'d')}<h3 style="--nc:${NATCOL[c.nat]||'#999'}" class="nh">${esc(c.n)}</h3><p class="line"><b>${esc(c.t)}</b> · ${esc(c.nat)}${c.cl?' · '+esc(c.cl):''}${c.cat?' · '+esc(c.cat):''}</p>
- <p class="line">Custo <b>${costTxt(u)}</b>${isU?` · Ataque <b>${atk(u)}</b> · Defesa <b>${dfn(u)}</b>${u.dmg?` · dano ${u.dmg}`:''}`:''}</p>
+ <p class="line">Custo <b>${costTxt(u)}</b>${isU?` · Ataque <b>${atk(u)}</b> · Defesa <b>${dfn(u)}</b>${u.dmg?` · dano ${u.dmg}`:''}`:''}</p>${isU&&u.loc!=='hand'&&(atk(u)!==(+c.a||0)||dfn(u)!==(+c.d||0))?`<p class="line muted">Base, sem modificadores: Ataque <b>${+c.a||0}</b> · Defesa <b>${+c.d||0}</b></p>`:''}
  ${c.h?`<p class="txt">${CalShared.kwHtml(c.h)}</p>`:''}${u.under&&u.under.length?`<p class="line"><b>Sob esta carta (${u.under.length}):</b> ${u.under.map(n=>esc(n)).join(', ')} <a href="#" data-under="${u.uid}">ver</a></p>`:''}${u.mods.length?`<p class="muted">Modificações: ${u.mods.map(m=>esc(m.name)).join(', ')}</p>`:''}
  ${kws.length?'<dl class="gl2">'+kws.map(k=>`<dt>${esc(k.k)}</dt><dd>${esc(k.d)}</dd>`).join('')+'</dl>':''}
  ${u.owner===ME()&&G.phase==='play'&&!u.trap&&alive(u)?quickHTML(u):''}${(alive(u)||u.loc==='trap')&&ME()>=0&&G.phase==='play'?toolsHTML(u):''}`}
