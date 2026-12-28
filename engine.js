@@ -331,7 +331,7 @@ function doAttack(a,t){if(!canAttack(a,t))return false;a.attacked=true;a.flew=tr
 // Sabotador: ao invadir, se sobreviver à Defesa da base, causa dano igual ao Ataque numa construção inimiga (uma vez por invasão)
 function sabTargets(u){const o=1-u.owner;return inPlay(o).filter(x=>x.c.t==='Construção'&&alive(x)&&!x.trap&&canBeTargetedBy(x,u.owner))}
 function doSabotage(u,t){if(!alive(u)||!t||!alive(t))return;const n=dealDamage(u,t,atk(u));log(`Sabotador: ${u.name} causa ${n} de dano em ${t.name}.`);checkDeaths()}
-function doDefend(b,inv){if(!canDefend(b,inv))return false;G.p[b.owner].actions--;b.defUsed=true;inv.defBy=(inv.defBy||0)+1;b.tapped=true;b.stayTapped=G.turnNo+1;b.noAttackUntil=Math.max(b.noAttackUntil||0,G.turnNo+1);log(`Defesa da base: ${b.name} ataca o invasor.`);combat(b,inv);return true}
+function doDefend(b,inv){if(!canDefend(b,inv))return false;G.p[b.owner].actions--;b.defUsed=true;inv.defBy=(inv.defBy||0)+1;b.tapped=true;b.stayTapped=G.turnNo;log(`Defesa da base: ${b.name} ataca o invasor.`);combat(b,inv);return true}
 
 // ----- movimento -----
 function pinnedBy(u){if((G.p[u.owner].webT||0)>=G.turnNo&&!hasK(u,'voar'))return true;return orthAdjUnits(u,1-u.owner).some(x=>x.name==='Caracol do Rastro Viscoso')}
